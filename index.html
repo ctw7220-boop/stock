@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradingView 차트 연동</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #131722;
+      color: #d1d4dc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .toolbar {
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    select {
+      padding: 6px 12px;
+      background: #1e222d;
+      color: #ffffff;
+      border: 1px solid #2a2e39;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .tf-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .tf-btn, .ind-toggle-btn {
+      padding: 6px 10px;
+      background: #1e222d;
+      color: #9db2bd;
+      border: 1px solid #2a2e39;
+      border-radius: 4px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tf-btn.active, .ind-toggle-btn.active {
+      background: #2962ff;
+      color: #ffffff;
+      border-color: #2962ff;
+      font-weight: bold;
+    }
+    .ind-wrapper {
+      position: relative;
+    }
+    .ind-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      z-index: 50;
+      display: none;
+      min-width: 245px;
+      background: #1e222d;
+      border: 1px solid #363c4e;
+      border-radius: 6px;
+      padding: 8px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .ind-menu.open {
+      display: block;
+    }
+    .ind-section-title {
+      font-size: 11px;
+      color: #787b86;
+      padding: 4px 6px;
+      margin-top: 4px;
+      border-bottom: 1px solid #2a2e39;
+    }
+    .ind-section-title:first-child {
+      margin-top: 0;
+    }
+    .ind-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px;
+      border-radius: 4px;
+    }
+    .ind-row:hover {
+      background: #2a2e39;
+    }
+    .ind-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #d1d4dc;
+      cursor: pointer;
+      user-select: none;
+      flex: 1;
+    }
+    .ind-color {
+      width: 24px;
+      height: 20px;
+      padding: 0;
+      border: 1px solid #363c4e;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ind-color::-webkit-color-swatch-wrapper {
+      padding: 1px;
+    }
+    .ind-color::-webkit-color-swatch {
+      border: none;
+      border-radius: 2px;
+    }
+    .ind-footer {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid #2a2e39;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .ind-reset-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      background: #2a2e39;
+      color: #d1d4dc;
+      border: 1px solid #363c4e;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .ind-reset-btn:hover {
+      background: #363c4e;
+    }
+    .chart-wrapper {
+      position: relative;
+      width: 100%;
+      height: 76vh;
+    }
+    #chart {
+      width: 100%;
+      height: 100%;
+    }
+    #candleTooltip {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 20;
+      display: none;
+      background: rgba(19, 23, 34, 0.94);
+      border: 1px solid #363c4e;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      pointer-events: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+      min-width: 165px;
+      white-space: nowrap;
+    }
+    .tt-header {
+      margin-bottom: 4px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid #2a2e39;
+      font-weight: 600;
+      color: #ffffff;
+    }
+    .tt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .tt-label {
+      color: #787b86;
+    }
+    .tt-divider {
+      margin: 4px 0;
+      border-top: 1px dashed #2a2e39;
+    }
+    .up { color: #ef5350; font-weight: 600; }
+    .down { color: #26a69a; font-weight: 600; }
+    .flat { color: #d1d4dc; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <label for="symbolSelect">종목 선택:</label>
+    <select id="symbolSelect">
+      <option value="005930">삼성전자 (005930)</option>
+      <option value="000660">SK하이닉스 (000660)</option>
+    </select>
+
+    <div class="tf-group" id="tfGroup">
+      <button type="button" class="tf-btn" data-tf="5m">5분</button>
+      <button type="button" class="tf-btn" data-tf="15m">15분</button>
+      <button type="button" class="tf-btn" data-tf="60m">60분</button>
+      <button type="button" class="tf-btn" data-tf="4h">4시간</button>
+      <button type="button" class="tf-btn active" data-tf="1d">일봉</button>
+      <button type="button" class="tf-btn" data-tf="1w">주봉</button>
+      <button type="button" class="tf-btn" data-tf="1M">월봉</button>
+    </div>
+
+    <div class="ind-wrapper" id="indWrapper">
+      <button type="button" class="ind-toggle-btn" id="indToggleBtn">지표 선택 ▾</button>
+      <div class="ind-menu" id="indMenu">
+        <div class="ind-section-title">이동평균선 (MA)</div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="ma5" checked />MA 5</label>
+          <input type="color" class="ind-color" data-ind="ma5" value="#f5c542" title="색상 선택" />
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="ma20" checked />MA 20</label>
+          <input type="color" class="ind-color" data-ind="ma20" value="#e91e63" title="색상 선택" />
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="ma50" />MA 50</label>
+          <input type="color" class="ind-color" data-ind="ma50" value="#4caf50" title="색상 선택" />
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="ma200" />MA 200</label>
+          <input type="color" class="ind-color" data-ind="ma200" value="#ab47bc" title="색상 선택" />
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="ma400" />MA 400</label>
+          <input type="color" class="ind-color" data-ind="ma400" value="#ff7043" title="색상 선택" />
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="ma800" />MA 800</label>
+          <input type="color" class="ind-color" data-ind="ma800" value="#8d6e63" title="색상 선택" />
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="vwma100" />거래가중 100 (VWMA 100)</label>
+          <input type="color" class="ind-color" data-ind="vwma100" value="#00e5ff" title="색상 선택" />
+        </div>
+
+        <div class="ind-section-title">오버레이 / 하단 지표</div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="bb" />볼린저 밴드 (20, 2)</label>
+          <input type="color" class="ind-color" data-ind="bb" value="#29b6f6" title="색상 선택" />
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="vol" checked />거래량 (Volume)</label>
+          <span style="font-size:11px;color:#787b86;">양/음봉</span>
+        </div>
+        <div class="ind-row">
+          <label class="ind-item"><input type="checkbox" value="rsi" />RSI (14)</label>
+          <input type="color" class="ind-color" data-ind="rsi" value="#ff9800" title="색상 선택" />
+        </div>
+
+        <div class="ind-footer">
+          <button type="button" class="ind-reset-btn" id="resetColorsBtn">색상 초기화</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-wrapper" id="chartWrapper">
+    <div id="candleTooltip"></div>
+    <div id="chart"></div>
+  </div>
+
+  <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+  <script>
+    const chartWrapper = document.getElementById('chartWrapper');
+    const chartContainer = document.getElementById('chart');
+    const symbolSelect = document.getElementById('symbolSelect');
+    const tfButtons = document.querySelectorAll('.tf-btn');
+    const indWrapper = document.getElementById('indWrapper');
+    const indToggleBtn = document.getElementById('indToggleBtn');
+    const indMenu = document.getElementById('indMenu');
+    const indCheckboxes = indMenu.querySelectorAll('input[type="checkbox"]');
+    const indColorInputs = indMenu.querySelectorAll('.ind-color');
+    const resetColorsBtn = document.getElementById('resetColorsBtn');
+    const tooltipEl = document.getElementById('candleTooltip');
+
+    let currentTf = '1d';
+    let currentData = [];
+    let dataByTime = new Map();
+    let indValuesByTime = new Map();
+
+    const defaultColors = {
+      ma5: '#f5c542',
+      ma20: '#e91e63',
+      ma50: '#4caf50',
+      ma200: '#ab47bc',
+      ma400: '#ff7043',
+      ma800: '#8d6e63',
+      vwma100: '#00e5ff',
+      bb: '#29b6f6',
+      rsi: '#ff9800',
+    };
+
+    const STORAGE_KEY_COLORS = 'tv_chart_ind_colors_v1';
+    const STORAGE_KEY_ACTIVE = 'tv_chart_ind_active_v1';
+
+    let indColors = { ...defaultColors };
+    try {
+      const savedColors = JSON.parse(localStorage.getItem(STORAGE_KEY_COLORS));
+      if (savedColors && typeof savedColors === 'object') {
+        indColors = { ...defaultColors, ...savedColors };
+      }
+    } catch (e) {}
+
+    let activeIndicators = new Set(['ma5', 'ma20', 'vol']);
+    try {
+      const savedActive = JSON.parse(localStorage.getItem(STORAGE_KEY_ACTIVE));
+      if (Array.isArray(savedActive)) {
+        activeIndicators = new Set(savedActive);
+      }
+    } catch (e) {}
+
+    // 저장된 체크박스 및 색상 UI 반영
+    indCheckboxes.forEach((cb) => {
+      cb.checked = activeIndicators.has(cb.value);
+    });
+    indColorInputs.forEach((inp) => {
+      const key = inp.dataset.ind;
+      if (indColors[key]) inp.value = indColors[key];
+    });
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      const bigint = parseInt(clean, 16);
+      const r = (bigint >> 16) & 255;
+      const g = (bigint >> 8) & 255;
+      const b = bigint & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function formatNumber(num) {
+      if (num === undefined || num === null || isNaN(num)) return '-';
+      return Number(num).toLocaleString('ko-KR');
+    }
+
+    function formatKstTime(time) {
+      if (typeof time === 'string') return time;
+      const date = new Date(time * 1000);
+      return new Intl.DateTimeFormat('ko-KR', {
+        timeZone: 'Asia/Seoul',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).format(date);
+    }
+
+    const chart = LightweightCharts.createChart(chartContainer, {
+      width: chartContainer.clientWidth,
+      height: chartContainer.clientHeight,
+      layout: {
+        background: { color: '#131722' },
+        textColor: '#d1d4dc',
+      },
+      grid: {
+        vertLines: { color: '#1e222d' },
+        horzLines: { color: '#1e222d' },
+      },
+      crosshair: {
+        mode: LightweightCharts.CrosshairMode.Normal,
+      },
+      localization: {
+        timeFormatter: formatKstTime,
+      },
+      timeScale: {
+        timeVisible: false,
+        secondsVisible: false,
+      },
+    });
+
+    const candleSeries = chart.addSeries(LightweightCharts.CandlestickSeries, {
+      upColor: '#ef5350',
+      downColor: '#26a69a',
+      borderVisible: false,
+      wickUpColor: '#ef5350',
+      wickDownColor: '#26a69a',
+    });
+
+    const ma5Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma5, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const ma20Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma20, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const ma50Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma50, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const ma200Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma200, lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
+    const ma400Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma400, lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
+    const ma800Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma800, lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
+    const vwma100Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.vwma100, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+
+    const bbUpperSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.8), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const bbMidSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.45), lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
+    const bbLowerSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.8), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+
+    const volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries, {
+      priceFormat: { type: 'volume' },
+      priceScaleId: 'vol',
+      priceLineVisible: false,
+      lastValueVisible: false,
+    });
+    volumeSeries.priceScale().applyOptions({
+      scaleMargins: { top: 0.82, bottom: 0 },
+    });
+
+    const rsiSeries = chart.addSeries(LightweightCharts.LineSeries, {
+      color: indColors.rsi,
+      lineWidth: 1.5,
+      priceScaleId: 'rsi',
+      priceLineVisible: false,
+      lastValueVisible: true,
+    });
+    rsiSeries.priceScale().applyOptions({
+      scaleMargins: { top: 0.78, bottom: 0.02 },
+    });
+
+    function syncSeriesColors() {
+      ma5Series.applyOptions({ color: indColors.ma5 });
+      ma20Series.applyOptions({ color: indColors.ma20 });
+      ma50Series.applyOptions({ color: indColors.ma50 });
+      ma200Series.applyOptions({ color: indColors.ma200 });
+      ma400Series.applyOptions({ color: indColors.ma400 });
+      ma800Series.applyOptions({ color: indColors.ma800 });
+      vwma100Series.applyOptions({ color: indColors.vwma100 });
+      bbUpperSeries.applyOptions({ color: hexToRgba(indColors.bb, 0.8) });
+      bbMidSeries.applyOptions({ color: hexToRgba(indColors.bb, 0.45) });
+      bbLowerSeries.applyOptions({ color: hexToRgba(indColors.bb, 0.8) });
+      rsiSeries.applyOptions({ color: indColors.rsi });
+    }
+
+    function calcVWMA(data, period) {
+      const result = [];
+      let pvSum = 0;
+      let volSum = 0;
+      const pvQueue = [];
+      const volQueue = [];
+
+      for (let i = 0; i < data.length; i++) {
+        const vol = Number(data[i].volume) || 0;
+        const pv = data[i].close * vol;
+        pvQueue.push(pv);
+        volQueue.push(vol);
+        pvSum += pv;
+        volSum += vol;
+
+        if (pvQueue.length > period) {
+          pvSum -= pvQueue.shift();
+          volSum -= volQueue.shift();
+        }
+
+        if (pvQueue.length === period) {
+          const val = volSum > 0 ? pvSum / volSum : data[i].close;
+          result.push({ time: data[i].time, value: Number(val.toFixed(2)) });
+        }
+      }
+      return result;
+    }
+
+    function calcSMA(data, period) {
+      const result = [];
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        sum += data[i].close;
+        if (i >= period) sum -= data[i - period].close;
+        if (i >= period - 1) {
+          result.push({ time: data[i].time, value: Number((sum / period).toFixed(2)) });
+        }
+      }
+      return result;
+    }
+
+    function calcBollinger(data, period = 20, mult = 2) {
+      const upper = [], mid = [], lower = [];
+      for (let i = period - 1; i < data.length; i++) {
+        let sum = 0;
+        for (let j = i - period + 1; j <= i; j++) sum += data[j].close;
+        const mean = sum / period;
+        let sqSum = 0;
+        for (let j = i - period + 1; j <= i; j++) {
+          const diff = data[j].close - mean;
+          sqSum += diff * diff;
+        }
+        const std = Math.sqrt(sqSum / period);
+        const t = data[i].time;
+        upper.push({ time: t, value: Number((mean + mult * std).toFixed(2)) });
+        mid.push({ time: t, value: Number(mean.toFixed(2)) });
+        lower.push({ time: t, value: Number((mean - mult * std).toFixed(2)) });
+      }
+      return { upper, mid, lower };
+    }
+
+    function calcRSI(data, period = 14) {
+      if (data.length <= period) return [];
+      const result = [];
+      let gainSum = 0;
+      let lossSum = 0;
+
+      for (let i = 1; i <= period; i++) {
+        const diff = data[i].close - data[i - 1].close;
+        if (diff >= 0) gainSum += diff;
+        else lossSum -= diff;
+      }
+
+      let avgGain = gainSum / period;
+      let avgLoss = lossSum / period;
+      let rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+      result.push({ time: data[period].time, value: Number((100 - 100 / (1 + rs)).toFixed(2)) });
+
+      for (let i = period + 1; i < data.length; i++) {
+        const diff = data[i].close - data[i - 1].close;
+        const gain = diff > 0 ? diff : 0;
+        const loss = diff < 0 ? -diff : 0;
+        avgGain = (avgGain * (period - 1) + gain) / period;
+        avgLoss = (avgLoss * (period - 1) + loss) / period;
+        rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+        result.push({ time: data[i].time, value: Number((100 - 100 / (1 + rs)).toFixed(2)) });
+      }
+      return result;
+    }
+
+    function indexSeriesMap(arr) {
+      const m = new Map();
+      for (const item of arr) {
+        m.set(item.time, item.value);
+      }
+      return m;
+    }
+
+    function applyIndicators() {
+      const hasRsi = activeIndicators.has('rsi');
+      const hasVol = activeIndicators.has('vol');
+
+      if (hasRsi && hasVol) {
+        candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.34 } });
+        volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.68, bottom: 0.20 } });
+        rsiSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0.01 } });
+      } else if (hasRsi || hasVol) {
+        candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.22 } });
+        volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.80, bottom: 0.0 } });
+        rsiSeries.priceScale().applyOptions({ scaleMargins: { top: 0.80, bottom: 0.01 } });
+      } else {
+        candleSeries.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 } });
+      }
+
+      const ma5Data = activeIndicators.has('ma5') ? calcSMA(currentData, 5) : [];
+      const ma20Data = activeIndicators.has('ma20') ? calcSMA(currentData, 20) : [];
+      const ma50Data = activeIndicators.has('ma50') ? calcSMA(currentData, 50) : [];
+      const ma200Data = activeIndicators.has('ma200') ? calcSMA(currentData, 200) : [];
+      const ma400Data = activeIndicators.has('ma400') ? calcSMA(currentData, 400) : [];
+      const ma800Data = activeIndicators.has('ma800') ? calcSMA(currentData, 800) : [];
+      const vwma100Data = activeIndicators.has('vwma100') ? calcVWMA(currentData, 100) : [];
+
+      ma5Series.setData(ma5Data);
+      ma20Series.setData(ma20Data);
+      ma50Series.setData(ma50Data);
+      ma200Series.setData(ma200Data);
+      ma400Series.setData(ma400Data);
+      ma800Series.setData(ma800Data);
+      vwma100Series.setData(vwma100Data);
+
+      let bbUpperData = [], bbMidData = [], bbLowerData = [];
+      if (activeIndicators.has('bb')) {
+        const bb = calcBollinger(currentData, 20, 2);
+        bbUpperData = bb.upper;
+        bbMidData = bb.mid;
+        bbLowerData = bb.lower;
+      }
+      bbUpperSeries.setData(bbUpperData);
+      bbMidSeries.setData(bbMidData);
+      bbLowerSeries.setData(bbLowerData);
+
+      if (hasVol) {
+        volumeSeries.setData(
+          currentData.map((d) => ({
+            time: d.time,
+            value: d.volume,
+            color: d.close >= d.open ? 'rgba(239, 83, 80, 0.45)' : 'rgba(38, 166, 154, 0.45)',
+          }))
+        );
+      } else {
+        volumeSeries.setData([]);
+      }
+
+      const rsiData = hasRsi ? calcRSI(currentData, 14) : [];
+      rsiSeries.setData(rsiData);
+
+      const mMa5 = indexSeriesMap(ma5Data);
+      const mMa20 = indexSeriesMap(ma20Data);
+      const mMa50 = indexSeriesMap(ma50Data);
+      const mMa200 = indexSeriesMap(ma200Data);
+      const mMa400 = indexSeriesMap(ma400Data);
+      const mMa800 = indexSeriesMap(ma800Data);
+      const mVwma100 = indexSeriesMap(vwma100Data);
+      const mBbUpper = indexSeriesMap(bbUpperData);
+      const mBbMid = indexSeriesMap(bbMidData);
+      const mBbLower = indexSeriesMap(bbLowerData);
+      const mRsi = indexSeriesMap(rsiData);
+
+      indValuesByTime = new Map();
+      for (const d of currentData) {
+        const t = d.time;
+        indValuesByTime.set(t, {
+          ma5: mMa5.get(t),
+          ma20: mMa20.get(t),
+          ma50: mMa50.get(t),
+          ma200: mMa200.get(t),
+          ma400: mMa400.get(t),
+          ma800: mMa800.get(t),
+          vwma100: mVwma100.get(t),
+          bbUpper: mBbUpper.get(t),
+          bbMid: mBbMid.get(t),
+          bbLower: mBbLower.get(t),
+          rsi: mRsi.get(t),
+        });
+      }
+    }
+
+    function getAnchorPos(time, candle, fallbackPoint) {
+      const xCoord = chart.timeScale().timeToCoordinate(time);
+      const yPrice = candle ? candle.high : null;
+      const yCoord = yPrice !== null ? candleSeries.priceToCoordinate(yPrice) : null;
+
+      let x = xCoord !== null ? xCoord : (fallbackPoint ? fallbackPoint.x : 20);
+      let y = yCoord !== null ? yCoord : (fallbackPoint ? fallbackPoint.y : 20);
+
+      const boxW = tooltipEl.offsetWidth || 180;
+      const boxH = tooltipEl.offsetHeight || 160;
+      const maxW = chartWrapper.clientWidth;
+      const maxH = chartWrapper.clientHeight;
+      const gap = 12;
+
+      let left = x + gap;
+      if (left + boxW > maxW - 8) {
+        left = x - boxW - gap;
+      }
+      left = Math.max(8, Math.min(left, maxW - boxW - 8));
+
+      let top = y - boxH / 2;
+      top = Math.max(8, Math.min(top, maxH - boxH - 8));
+
+      return { left, top };
+    }
+
+    function buildIndicatorRows(time) {
+      const ind = indValuesByTime.get(time);
+      if (!ind) return '';
+
+      const rows = [];
+      if (activeIndicators.has('ma5')) rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.ma5}">MA 5</span><span>${formatNumber(ind.ma5)}</span></div>`);
+      if (activeIndicators.has('ma20')) rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.ma20}">MA 20</span><span>${formatNumber(ind.ma20)}</span></div>`);
+      if (activeIndicators.has('ma50')) rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.ma50}">MA 50</span><span>${formatNumber(ind.ma50)}</span></div>`);
+      if (activeIndicators.has('ma200')) rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.ma200}">MA 200</span><span>${formatNumber(ind.ma200)}</span></div>`);
+      if (activeIndicators.has('ma400')) rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.ma400}">MA 400</span><span>${formatNumber(ind.ma400)}</span></div>`);
+      if (activeIndicators.has('ma800')) rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.ma800}">MA 800</span><span>${formatNumber(ind.ma800)}</span></div>`);
+      if (activeIndicators.has('vwma100')) rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.vwma100}">VWMA 100</span><span>${formatNumber(ind.vwma100)}</span></div>`);
+      if (activeIndicators.has('bb')) {
+        rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.bb}">BB 상단</span><span>${formatNumber(ind.bbUpper)}</span></div>`);
+        rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.bb}">BB 중심</span><span>${formatNumber(ind.bbMid)}</span></div>`);
+        rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.bb}">BB 하단</span><span>${formatNumber(ind.bbLower)}</span></div>`);
+      }
+      if (activeIndicators.has('rsi')) {
+        rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.rsi}">RSI (14)</span><span>${ind.rsi !== undefined ? ind.rsi.toFixed(2) : '-'}</span></div>`);
+      }
+
+      if (rows.length === 0) return '';
+      return `<div class="tt-divider"></div>${rows.join('')}`;
+    }
+
+    function showTooltipAtTime(time, fallbackPoint = null) {
+      const entry = dataByTime.get(time);
+      if (!entry) {
+        tooltipEl.style.display = 'none';
+        return;
+      }
+
+      const { candle, prevClose } = entry;
+      const isUp = candle.close > candle.open;
+      const isDown = candle.close < candle.open;
+      const colorClass = isUp ? 'up' : isDown ? 'down' : 'flat';
+
+      let changeText = '-';
+      if (prevClose && prevClose > 0) {
+        const diff = candle.close - prevClose;
+        const pct = (diff / prevClose) * 100;
+        const sign = diff > 0 ? '+' : '';
+        changeText = `${sign}${formatNumber(diff)} (${sign}${pct.toFixed(2)}%)`;
+      }
+
+      const indHtml = buildIndicatorRows(time);
+
+      tooltipEl.innerHTML = `
+        <div class="tt-header">${formatKstTime(candle.time)}</div>
+        <div class="tt-row"><span class="tt-label">시가</span><span class="${colorClass}">${formatNumber(candle.open)}</span></div>
+        <div class="tt-row"><span class="tt-label">고가</span><span class="${colorClass}">${formatNumber(candle.high)}</span></div>
+        <div class="tt-row"><span class="tt-label">저가</span><span class="${colorClass}">${formatNumber(candle.low)}</span></div>
+        <div class="tt-row"><span class="tt-label">종가</span><span class="${colorClass}">${formatNumber(candle.close)}</span></div>
+        <div class="tt-row"><span class="tt-label">등락</span><span class="${colorClass}">${changeText}</span></div>
+        <div class="tt-row"><span class="tt-label">거래량</span><span>${formatNumber(candle.volume)}</span></div>
+        ${indHtml}
+      `;
+
+      tooltipEl.style.display = 'block';
+      const pos = getAnchorPos(time, candle, fallbackPoint);
+      tooltipEl.style.left = `${pos.left}px`;
+      tooltipEl.style.top = `${pos.top}px`;
+    }
+
+    function hideTooltip() {
+      tooltipEl.style.display = 'none';
+    }
+
+    chart.subscribeCrosshairMove((param) => {
+      if (!param || !param.time) {
+        hideTooltip();
+        return;
+      }
+      showTooltipAtTime(param.time, param.point);
+    });
+
+    async function loadChartData(symbol, tf) {
+      const isIntraday = ['5m', '15m', '60m', '4h'].includes(tf);
+      chart.applyOptions({
+        timeScale: { timeVisible: isIntraday },
+      });
+
+      const filePath = `./data/${symbol}_${tf}.json`;
+      try {
+        const res = await fetch(filePath);
+        if (!res.ok) {
+          throw new Error(`데이터 파일을 찾을 수 없습니다: ${symbol}_${tf}.json`);
+        }
+        const data = await res.json();
+
+        currentData = data;
+        hideTooltip();
+        dataByTime = new Map();
+        for (let i = 0; i < data.length; i++) {
+          const prevClose = i > 0 ? data[i - 1].close : null;
+          dataByTime.set(data[i].time, { candle: data[i], prevClose });
+        }
+
+        candleSeries.setData(data);
+        applyIndicators();
+        chart.timeScale().fitContent();
+      } catch (err) {
+        console.error(err);
+        currentData = [];
+        dataByTime = new Map();
+        indValuesByTime = new Map();
+        hideTooltip();
+        candleSeries.setData([]);
+        applyIndicators();
+        alert(err.message);
+      }
+    }
+
+    indToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = indMenu.classList.toggle('open');
+      indToggleBtn.classList.toggle('active', isOpen);
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!indWrapper.contains(e.target)) {
+        indMenu.classList.remove('open');
+        indToggleBtn.classList.remove('active');
+      }
+    });
+
+    indCheckboxes.forEach((cb) => {
+      cb.addEventListener('change', () => {
+        if (cb.checked) activeIndicators.add(cb.value);
+        else activeIndicators.delete(cb.value);
+        localStorage.setItem(STORAGE_KEY_ACTIVE, JSON.stringify([...activeIndicators]));
+        applyIndicators();
+      });
+    });
+
+    indColorInputs.forEach((inp) => {
+      inp.addEventListener('click', (e) => e.stopPropagation());
+      inp.addEventListener('input', (e) => {
+        const key = e.target.dataset.ind;
+        indColors[key] = e.target.value;
+        localStorage.setItem(STORAGE_KEY_COLORS, JSON.stringify(indColors));
+        syncSeriesColors();
+      });
+    });
+
+    resetColorsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      indColors = { ...defaultColors };
+      localStorage.setItem(STORAGE_KEY_COLORS, JSON.stringify(indColors));
+      indColorInputs.forEach((inp) => {
+        const key = inp.dataset.ind;
+        if (indColors[key]) inp.value = indColors[key];
+      });
+      syncSeriesColors();
+    });
+
+    symbolSelect.addEventListener('change', (e) => {
+      loadChartData(e.target.value, currentTf);
+    });
+
+    tfButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tfButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTf = btn.dataset.tf;
+        loadChartData(symbolSelect.value, currentTf);
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      chart.applyOptions({
+        width: chartContainer.clientWidth,
+        height: chartContainer.clientHeight,
+      });
+    });
+
+    loadChartData(symbolSelect.value, currentTf);
+  </script>
+</body>
+</html>
