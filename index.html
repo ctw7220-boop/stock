@@ -2,8 +2,8 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TradingView 차트 연동</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>주식 차트</title>
   <style>
     body {
       margin: 0;
@@ -202,6 +202,45 @@
  .ind-menu {position:fixed;left:6px;right:6px;top:auto;max-height:65dvh;overflow-y:auto;min-width:0;overscroll-behavior:contain;}
  #indicatorDialog {overscroll-behavior:contain;}
 }
+
+/* Compact fixed toolbar, with all chart panes inside the remaining viewport. */
+#latestQuote{font-size:14px;font-weight:700;color:#e9edf5;white-space:nowrap}
+.pane-label{position:absolute;left:8px;z-index:8;pointer-events:none;color:#e4e9f3;font-size:12px;font-weight:700;background:#131722d9;padding:2px 5px;border-radius:3px}
+#lowerTouchGuard{position:absolute;left:0;right:0;bottom:0;z-index:7;touch-action:none;overscroll-behavior:contain}
+@media (max-width:900px) and (pointer:coarse), (max-width:700px){
+ html,body{overscroll-behavior-y:none;overscroll-behavior-x:auto}
+ body{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+ .toolbar{gap:5px 7px;align-items:center}
+ .toolbar>label{display:none}
+ .toolbar>button{order:0}
+ #symbolSelect{order:1}
+ .toolbar>button,.toolbar .ind-toggle-btn{font-size:15px;font-weight:600;min-height:40px;padding:6px 10px}
+ #symbolSelect{flex:1;min-width:95px;max-width:none;min-height:40px;padding:5px 7px;font-size:16px}
+ #symbolStatus:empty{display:none}
+ #symbolStatus:not(:empty){flex-basis:100%}
+ #latestQuote{order:4;flex:1;font-size:15px;padding:2px 0}
+ .tf-group{order:3;flex-basis:100%;width:100%;gap:4px}
+ .tf-btn{min-height:39px;font-size:14px;font-weight:600;padding:5px 1px;color:#d1d4dc}
+ .ind-wrapper{order:2}
+ .ind-menu{top:calc(var(--toolbar-bottom,100px) + 4px);max-height:calc(100dvh - var(--toolbar-bottom,100px) - 12px)}
+ .ind-item{font-size:15px;min-height:38px}
+ .ind-item input{width:20px;height:20px}
+ .ind-section-title{font-size:13px;color:#aeb8c9}
+ .ind-reset-btn{min-height:40px;font-size:14px}
+ .chart-wrapper{min-height:0}
+ .chart-shell{height:0!important;flex:1 1 0!important;min-height:0}
+ #chart{touch-action:none}
+ #vpTools{font-size:13px;gap:4px;padding:3px}
+ #vpTools button{font-size:14px;min-height:38px}
+ #candleTooltip{font-size:12px;min-width:135px;padding:5px;max-width:85vw}
+ .pane-label{font-size:12px}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .toolbar{gap:3px}
+ .toolbar>button,.toolbar .ind-toggle-btn,#symbolSelect,.tf-btn{min-height:34px}
+ .tf-group{flex-basis:auto;flex:1;order:2}
+ #latestQuote{flex:0 1 auto}
+}
 </style>
 </head>
 <body>
@@ -210,6 +249,7 @@
     <label for="symbolSelect">종목 선택:</label>
     <select id="symbolSelect" disabled><option value="">종목 목록 불러오는 중</option></select><span id="symbolStatus" role="status" style="font-size:12px;color:#f5c542"></span>
 
+    <span id="latestQuote" aria-live="polite"></span>
     <div class="tf-group" id="tfGroup">
       <button type="button" class="tf-btn" data-tf="5m">5분</button>
       <button type="button" class="tf-btn" data-tf="15m">15분</button>
@@ -420,15 +460,13 @@
     const bbMidSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.45), lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
     const bbLowerSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.8), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
 
-    const volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries, {
-      priceFormat: { type: 'volume' },
-      priceScaleId: 'vol',
-      priceLineVisible: false,
-      lastValueVisible: false,
-    });
-    volumeSeries.priceScale().applyOptions({
-      scaleMargins: { top: 0.82, bottom: 0 },
-    });
+    let volumeSeries = null;
+    function updateVolumePane(on){
+      if(on&&!volumeSeries){
+        volumeSeries=chart.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false},chart.panes().length);
+        volumeSeries.priceScale().applyOptions({scaleMargins:{top:.18,bottom:0}});
+      }else if(!on&&volumeSeries){chart.removeSeries(volumeSeries);volumeSeries=null;}
+    }
 
     const rsiSeries = chart.addSeries(LightweightCharts.LineSeries, {
       color: indColors.rsi,
@@ -557,8 +595,8 @@
       const hasRsi = activeIndicators.has('rsi');
       const hasVol = activeIndicators.has('vol');
 
-      candleSeries.priceScale().applyOptions({scaleMargins:{top:.06,bottom:hasVol?.22:.08}});
-      volumeSeries.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
+      candleSeries.priceScale().applyOptions({scaleMargins:{top:.06,bottom:.08}});
+      updateVolumePane(hasVol);
       updateOscillators();
       const ma5Data = activeIndicators.has('ma5') ? calcSMA(currentData, cfg("ma5").period) : [];
       const ma20Data = activeIndicators.has('ma20') ? calcSMA(currentData, cfg("ma20").period) : [];
@@ -595,8 +633,6 @@
             color: hexToRgba(d.close >= d.open ? cfg("vol").up : cfg("vol").down, cfg("vol").alpha/100),
           }))
         );
-      } else {
-        volumeSeries.setData([]);
       }
 
       const rsiData = hasRsi ? calcRSI(currentData, cfg("rsi").period) : [];
@@ -754,7 +790,9 @@
         const data = await res.json();
         if (id !== requestId) return;
 
+        document.getElementById('symbolStatus').textContent='';
         currentData = data;
+        document.getElementById('latestQuote').textContent=data.length?'최근 종가 '+formatNumber(data.at(-1).close):'데이터 없음';
         vpResetRange();
         hideTooltip();
         dataByTime = new Map();
@@ -766,19 +804,21 @@
         candleSeries.setData(data);
         applyIndicators();
         vpSchedule();
-        chart.timeScale().fitContent();
+        if(mobileLayout.matches&&data.length>45)chart.timeScale().setVisibleLogicalRange({from:data.length-45,to:data.length+2});else chart.timeScale().fitContent();
         vpSchedule();
       } catch (err) {
         if (id !== requestId) return;
         console.error(err);
         currentData = [];
+        document.getElementById('latestQuote').textContent='데이터 없음';
+        vpResetRange();
         dataByTime = new Map();
         indValuesByTime = new Map();
         hideTooltip();
         candleSeries.setData([]);
         applyIndicators();
         vpSchedule();
-        alert(err.message);
+        document.getElementById('symbolStatus').textContent=err.message;
       }
     }
 
@@ -858,7 +898,8 @@
         symbolSelect.replaceChildren(...valid.map(s => new Option(`${s.name} (${s.code})`,s.code)));
         if (!valid.length) throw new Error('등록된 종목이 없습니다.');
         symbolSelect.disabled = false;
-        status.textContent = `${valid.length}개 종목`;
+        status.textContent = "";
+        symbolSelect.title = `${valid.length}개 종목`;
         await loadChartData(symbolSelect.value,currentTf);
       } catch(err) {
         symbolSelect.replaceChildren(new Option('종목 없음',''));
@@ -881,7 +922,7 @@
     const handles=[0,1].map(k=>{const h=document.createElement('button');h.type='button';h.className='vpHandle';h.textContent='↔';h.setAttribute('aria-label',k?'오른쪽 범위 조절':'왼쪽 범위 조절');h.hidden=true;chartContainer.append(h);return h;});
     function vpResetRange(){vpA=vpB=-1;vpPhase=0;adjust=-1;gesture=null;backup=null;vpUpdateTools();vpSchedule();}
     function vpUpdateTools(){const on=activeIndicators.has('vp')&&vpGet('vpMode').value==='custom';vpTools.hidden=!on;if(!on){vpPhase=0;adjust=-1;gesture=null;}vpTouch.hidden=!on||(!vpPhase&&adjust<0);const ok=vpA>=0&&vpB>=0&&currentData.length>0;vpGet('vpInfo').textContent=adjust>=0?'새 위치를 터치하세요':vpPhase===1?'두 봉을 터치하거나 드래그하세요':vpPhase===2?'다른 봉을 터치하세요':ok?formatKstTime(currentData[Math.min(vpA,vpB)].time)+' ~ '+formatKstTime(currentData[Math.max(vpA,vpB)].time)+' · '+(Math.abs(vpA-vpB)+1)+'봉':'범위 미선택';vpPositionHandles();}
-    function vpPositionHandles(){const on=!vpTools.hidden&&!vpPhase&&adjust<0&&vpA>=0&&vpB>=0;const w=chart.timeScale().width(),h=chart.panes()[0].getHeight();handles.forEach((el,k)=>{const x=on?chart.timeScale().logicalToCoordinate(k?vpB:vpA):null;el.hidden=x==null||x<0||x>w;if(!el.hidden){el.style.left=x+'px';el.style.top=(h*(vpA===vpB?(k?.65:.35):.5))+'px';}});}
+    function vpPositionHandles(){const on=!vpTools.hidden&&!vpPhase&&adjust<0&&vpA>=0&&vpB>=0;const w=chart.timeScale().width(),h=chart.panes()[0].getHeight();Object.assign(vpTouch.style,{width:w+'px',height:h+'px',right:'auto',bottom:'auto'});handles.forEach((el,k)=>{const x=on?chart.timeScale().logicalToCoordinate(k?vpB:vpA):null;el.hidden=x==null||x<0||x>w;if(!el.hidden){el.style.left=x+'px';el.style.top=(h*(vpA===vpB?(k?.65:.35):.5))+'px';}});}
     function vpBegin(){if(!currentData.length)return;backup=[vpA,vpB];vpA=vpB=-1;adjust=-1;vpPhase=1;vpUpdateTools();vpSchedule();}
     function vpIndex(e){const r=chartContainer.getBoundingClientRect(),x=Math.max(0,Math.min(chart.timeScale().width(),e.clientX-r.left));const l=chart.timeScale().coordinateToLogical(x);return l==null||!currentData.length?null:Math.max(0,Math.min(currentData.length-1,Math.round(l)));}
     function vpSetEdge(k,i){if(k===0)vpA=Math.min(i,vpB);else vpB=Math.max(i,vpA);}
@@ -896,29 +937,31 @@
     vpGet('vpMode').addEventListener('input',vpUpdateTools);indCheckboxes.forEach(cb=>cb.addEventListener('change',vpUpdateTools));
 
     function vpSchedule(){ if(!vpFrame) vpFrame=requestAnimationFrame(()=>{vpFrame=0; vpDraw();}); }
-    let vpPriceLines=[];let vpLabels=[];
-    const gutter=document.createElement('div');Object.assign(gutter.style,{position:'absolute',right:'0',top:'0',bottom:'0',pointerEvents:'none',background:'#131722',overflow:'hidden'});const chartWrap=document.createElement('div');Object.assign(chartWrap.style,{position:'relative',flex:'1',minHeight:'0',width:'100%'});chartContainer.parentNode.insertBefore(chartWrap,chartContainer);chartWrap.append(chartContainer,gutter);chartWrap.style.height='100%';
+    let vpPriceLines=[];let vpLabels=[];let vpLineKey="";
+    function syncVpLines(options){const key=JSON.stringify(options);if(key===vpLineKey)return;for(const line of vpPriceLines)candleSeries.removePriceLine(line);vpPriceLines=options.map(o=>candleSeries.createPriceLine(o));vpLineKey=key;}
+    const gutter=document.createElement('div');Object.assign(gutter.style,{position:'absolute',right:'0',top:'0',bottom:'0',pointerEvents:'none',background:'#131722',overflow:'hidden'});const chartWrap=document.createElement('div');Object.assign(chartWrap.style,{position:'relative',flex:'1',minHeight:'0',width:'100%'});chartContainer.parentNode.insertBefore(chartWrap,chartContainer);chartWrap.append(chartContainer,gutter);chartWrap.style.height='100%';chartWrap.className='chart-shell';
+    let lastChartSize=[0,0];
     const mobileLayout=matchMedia("(max-width: 900px) and (pointer: coarse), (max-width: 700px)");
-    function layoutGutter(){const on=activeIndicators.has('vp')&&vpGet('vpNames').checked;const n=on?Math.min(Math.max(80,Number(vpGet('vpGutter').value)||130),Math.floor(chartWrap.clientWidth*(mobileLayout.matches?.30:.42))):0;gutter.style.width=n+'px';chartContainer.style.width=`calc(100% - ${n}px)`;gutter.hidden=!on;chart.applyOptions({width:chartContainer.clientWidth,height:chartContainer.clientHeight});if(mobileLayout.matches) schedulePaneLayout();}
-    function drawGutter(height){gutter.replaceChildren();const f=Math.max(10,Math.min(20,Number(vpGet('vpFont').value)||12)),gap=f+5;const arr=vpLabels.sort((a,b)=>a.y-b.y);let prev=-gap;for(const a of arr){a.pos=Math.max(a.y,prev+gap);prev=a.pos;}if(arr.length&&prev>height-gap/2){const shift=prev-height+gap/2;arr.forEach(a=>a.pos=Math.max(gap/2,a.pos-shift));}for(const a of arr){const el=document.createElement('div');el.textContent=a.name;Object.assign(el.style,{position:'absolute',top:a.pos+'px',transform:'translateY(-50%)',left:'4px',fontSize:f+'px',color:a.color,whiteSpace:'nowrap'});gutter.append(el);}}
+    function layoutGutter(){const on=activeIndicators.has('vp')&&vpGet('vpNames').checked;const n=on?Math.min(Math.max(80,Number(vpGet('vpGutter').value)||130),Math.floor(chartWrap.clientWidth*(mobileLayout.matches?.30:.42))):0;gutter.style.width=n+'px';chartContainer.style.width=`calc(100% - ${n}px)`;gutter.hidden=!on;const w=chartContainer.clientWidth,h=chartContainer.clientHeight;if(w>0&&h>0&&(w!==lastChartSize[0]||h!==lastChartSize[1])){lastChartSize=[w,h];chart.resize(w,h);}document.documentElement.style.setProperty('--toolbar-bottom',document.querySelector('.toolbar').getBoundingClientRect().bottom+'px');schedulePaneLayout();}
+    function drawGutter(height){gutter.replaceChildren();const f=Math.max(10,Math.min(20,Number(vpGet('vpFont').value)||12)),gap=f+5;const arr=vpLabels.sort((a,b)=>a.y-b.y);let prev=-gap;for(const a of arr){a.pos=Math.max(a.y,prev+gap);prev=a.pos;}if(arr.length&&prev>height-gap/2){const shift=prev-height+gap/2;arr.forEach(a=>a.pos=Math.max(gap/2,a.pos-shift));}for(const a of arr){const el=document.createElement('div');el.textContent=a.name;Object.assign(el.style,{position:'absolute',top:a.pos+'px',transform:'translateY(-50%)',left:'4px',fontSize:f+'px',color:a.color,whiteSpace:'normal',right:'2px',lineHeight:'1.1'});gutter.append(el);}}
 
     function vpDraw(){
-      vpLabels=[];gutter.replaceChildren();for(const line of vpPriceLines)candleSeries.removePriceLine(line);vpPriceLines=[];
+      vpLabels=[];gutter.replaceChildren();const nextLines=[];
       vpPositionHandles();
       const w=chartContainer.clientWidth,h=chartContainer.clientHeight,dpr=window.devicePixelRatio||1;
       if(vpCanvas.width!==Math.round(w*dpr)||vpCanvas.height!==Math.round(h*dpr)){vpCanvas.width=Math.round(w*dpr);vpCanvas.height=Math.round(h*dpr);vpCanvas.style.width=w+'px';vpCanvas.style.height=h+'px';}
       const ctx=vpCanvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-      if(!activeIndicators.has('vp')||!currentData.length)return;
+      if(!activeIndicators.has('vp')||!currentData.length){syncVpLines([]);return;}
       const mode=vpGet('vpMode').value, range=chart.timeScale().getVisibleLogicalRange();
       if(mode==='custom'&&vpA>=0){const right=chart.timeScale().width(),height=chart.panes()[0].getHeight(),x1=chart.timeScale().logicalToCoordinate(vpA),x2=chart.timeScale().logicalToCoordinate(vpB>=0?vpB:vpA);if(x1!=null&&x2!=null){ctx.save();ctx.beginPath();ctx.rect(0,0,right,height);ctx.clip();ctx.fillStyle='#4285d422';ctx.fillRect(Math.min(x1,x2)-3,0,Math.abs(x2-x1)+6,height);ctx.strokeStyle='#4285d4';for(const x of [x1,x2]){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}ctx.restore();}}
       let data=mode==='custom'?(vpA>=0&&vpB>=0?currentData.slice(Math.min(vpA,vpB),Math.max(vpA,vpB)+1):[]):mode==='all'?currentData:mode==='fixed'?currentData.slice(-Math.max(1,Number(vpGet('vpCount').value)||200)):range?currentData.slice(Math.max(0,Math.ceil(range.from)),Math.max(0,Math.floor(range.to)+1)):[];
       data=data.filter(c=>Number.isFinite(c.low)&&Number.isFinite(c.high)&&c.high>=c.low&&Number.isFinite(c.volume)&&c.volume>0);
-      if(!data.length)return;
+      if(!data.length){syncVpLines([]);return;}
       let lo=Infinity,hi=-Infinity;for(const c of data){lo=Math.min(lo,c.low);hi=Math.max(hi,c.high);}if(hi===lo){lo-=0.5;hi+=0.5;}
       const n=Number(vpGet('vpBins').value),step=(hi-lo)/n,up=Array(n).fill(0),down=Array(n).fill(0);
       const bin=p=>Math.max(0,Math.min(n-1,Math.floor((p-lo)/step)));
       for(const c of data){const a=c.close>=c.open?up:down; if(c.high===c.low){a[bin(c.low)]+=c.volume;continue;}for(let i=bin(c.low);i<=bin(c.high);i++){a[i]+=c.volume*Math.max(0,Math.min(c.high,lo+(i+1)*step)-Math.max(c.low,lo+i*step))/(c.high-c.low);}}
-      const totals=up.map((v,i)=>v+down[i]),max=Math.max(...totals);if(!max)return;
+      const totals=up.map((v,i)=>v+down[i]),max=Math.max(...totals);if(!max){syncVpLines([]);return;}
       const poc=totals.indexOf(max),target=totals.reduce((a,b)=>a+b,0)*0.7;let l=poc,r=poc,sum=max;
       while(sum<target&&(l>0||r<n-1)){if(r<n-1&&(l===0||totals[r+1]>totals[l-1]))sum+=totals[++r];else sum+=totals[--l];}
       const right=chart.timeScale().width(),height=chart.panes()[0].getHeight(),width=right*Number(vpGet('vpWidth').value)/100;
@@ -937,9 +980,9 @@
       ctx.globalAlpha=1;
       for(let i=0;i<n;i++){const y1=candleSeries.priceToCoordinate(lo+(i+1)*step),y2=candleSeries.priceToCoordinate(lo+i*step);if(y1==null||y2==null)continue;const a=up[i]/max*width,b=down[i]/max*width;ctx.globalAlpha=Number(vpGet('vpAlpha').value)/100*(i>=l&&i<=r?1:.55);if(vpGet('vpStyle').value==='total'){ctx.fillStyle=vpGet('vpUp').value;ctx.fillRect(right-a-b,y1,a+b,Math.max(1,y2-y1-1));}else{ctx.fillStyle=vpGet('vpUp').value;ctx.fillRect(right-a-b,y1,a,Math.max(1,y2-y1-1));ctx.fillStyle=vpGet('vpDown').value;ctx.fillRect(right-b,y1,b,Math.max(1,y2-y1-1));}}
       ctx.globalAlpha=1;
-      for(const [k,name,price] of [['P','최대 매물대',lo+(poc+.5)*step],['H','핵심 매물대 상단',lo+(r+1)*step],['L','핵심 매물대 하단',lo+l*step]]){if(!vpGet('vp'+k+'On').checked||!(k==='P'?vpGet('vpLevels').checked:vpGet('vpVA').checked))continue;const get=x=>vpGet('vp'+k+x);const color=hexToRgba(get('Color').value,Number(get('Alpha').value)/100);if(get('Line').checked||get('Price').checked)vpPriceLines.push(candleSeries.createPriceLine({price,color,lineWidth:Math.max(1,Math.min(4,Number(get('Width').value)||1)),lineStyle:Number(get('Style').value),lineVisible:get('Line').checked,axisLabelVisible:get('Price').checked,title:''}));const y=candleSeries.priceToCoordinate(price);if(y!=null&&y>=0&&y<height)vpLabels.push({name,y,color});}
+      for(const [k,name,price] of [['P','최대 매물대',lo+(poc+.5)*step],['H','핵심 매물대 상단',lo+(r+1)*step],['L','핵심 매물대 하단',lo+l*step]]){if(!vpGet('vp'+k+'On').checked||!(k==='P'?vpGet('vpLevels').checked:vpGet('vpVA').checked))continue;const get=x=>vpGet('vp'+k+x);const color=hexToRgba(get('Color').value,Number(get('Alpha').value)/100);if(get('Line').checked||get('Price').checked)nextLines.push({price,color,lineWidth:Math.max(1,Math.min(4,Number(get('Width').value)||1)),lineStyle:Number(get('Style').value),lineVisible:get('Line').checked,axisLabelVisible:get('Price').checked,title:''});const y=candleSeries.priceToCoordinate(price);if(y!=null&&y>=0&&y<height)vpLabels.push({name,y,color});}
 
-      ctx.restore();drawGutter(height);
+      ctx.restore();syncVpLines(nextLines);drawGutter(height);
     }
     chart.timeScale().subscribeVisibleLogicalRangeChange(vpSchedule);
     for(const id of ['vpNames','vpGutter','vpFont','vpMode','vpCount','vpBins','vpAlpha','vpUp','vpDown','vpLevels','vpVA','vpWidth','vpStyle','vpWall',"vpPOn","vpPBar","vpPShade","vpPLine","vpPPrice","vpPColor","vpPWidth","vpPStyle","vpPAlpha","vpHOn","vpHBar","vpHShade","vpHLine","vpHPrice","vpHColor","vpHWidth","vpHStyle","vpHAlpha","vpLOn","vpLBar","vpLShade","vpLLine","vpLPrice","vpLColor","vpLWidth","vpLStyle","vpLAlpha"]){const el=vpGet(id);try{const saved=localStorage.getItem('stock_'+id);if(saved!==null){if(el.type==='checkbox')el.checked=saved==='true';else el.value=saved;}}catch(e){}el.addEventListener('input',()=>{try{localStorage.setItem('stock_'+id,el.type==='checkbox'?el.checked:el.value);}catch(e){}vpSchedule();});}
@@ -951,7 +994,7 @@
     const defaults = Object.fromEntries(Object.entries({ma5:5,ma20:20,ma50:50,ma200:200,ma400:400,ma800:800,vwma100:100,bb:20,rsi:14}).map(([k,period])=>[k,{period,width:1,style:0,...(k==='bb'?{mult:2}:k==='rsi'?{high:70,low:30}:{})}]));
     const oscBase={signal:9,signalMethod:0,mainOn:1,signalOn:1,histOn:0,zeroOn:1,mainColor:'#a879e6',signalColor:'#e5ae35',signalWidth:1,signalStyle:0,histUp:'#ef5350',histDown:'#26a69a',height:110,width:1,style:0};
     Object.assign(defaults.rsi,oscBase,{zeroOn:0,midOn:1,highOn:1,lowOn:1});defaults.macd={...oscBase,short:12,long:26,method:1,histOn:1,mainColor:'#4285d4'};defaults.mao={...oscBase,short:5,long:20,signal:10,method:0,mainColor:'#35b99a'};
-    defaults.vol={up:'#ef5350',down:'#26a69a',alpha:45};
+    defaults.vol={height:90,up:'#ef5350',down:'#26a69a',alpha:45};
     let custom={};try{custom=JSON.parse(localStorage.getItem('stock_indicator_options')||'{}')||{}}catch(e){}
     const cfg=k=>({...defaults[k],...custom[k]});
     const seriesByKey={ma5:[ma5Series],ma20:[ma20Series],ma50:[ma50Series],ma200:[ma200Series],ma400:[ma400Series],ma800:[ma800Series],vwma100:[vwma100Series],bb:[bbUpperSeries,bbMidSeries,bbLowerSeries],rsi:[rsiSeries]};
@@ -969,7 +1012,7 @@
     function refreshLabels(){for(const [k,l] of Object.entries(labels))l.textContent=labelFor(k);}
     function save(){try{localStorage.setItem('stock_indicator_options',JSON.stringify(custom));}catch(e){}refreshLabels();applyStyles();applyIndicators();vpSchedule();}
     function field(label,key,type,min,max,step,options){const row=document.createElement('div');row.className='ind-row';const l=document.createElement('label');l.textContent=label;const el=document.createElement(options?'select':'input');el.id='setting_'+key;l.htmlFor=el.id;if(options){for(const [v,t] of options)el.add(new Option(t,v));}else{el.type=type;if(min!=null)el.min=min;if(max!=null)el.max=max;if(step!=null)el.step=step;}el.value=cfg(selected)[key];el.addEventListener('change',()=>{let v=type==='color'?el.value:Number(el.value);if(type!=='color'&&(!el.value||!Number.isFinite(v)||!el.checkValidity())){el.value=cfg(selected)[key];return;}if(selected==='rsi'&&((key==='high'&&v<=cfg(selected).low)||(key==='low'&&v>=cfg(selected).high))){el.value=cfg(selected)[key];return;}custom[selected]={...cfg(selected),[key]:v};save();});row.append(l,el);body.append(row);}
-    function renderSettings(){cpRows.forEach(r=>parking.append(r));vpRows.forEach(r=>parking.append(r));body.replaceChildren();document.getElementById('settingTitle').textContent=labelFor(selected)+' 설정';if(selected==='cp'){document.getElementById('settingTitle').textContent='현재가 설정';cpRows.forEach(r=>body.append(r));return;}if(selected==='vp'){vpRows.forEach(r=>body.append(r));const pick=document.createElement('button');pick.textContent='차트에서 직접 범위 선택';pick.onclick=()=>{vpGet('vpMode').value='custom';vpGet('vpMode').dispatchEvent(new Event('input'));const cb=Array.from(indCheckboxes).find(c=>c.value==='vp');if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change'));}dialog.close();vpBegin();};body.append(pick);return;}if(['rsi','macd','mao'].includes(selected)){oscSettings();return;}if(selected==='vol'){field('상승봉 색상','up','color');field('하락봉 색상','down','color');field('불투명도 (%)','alpha','number',10,100,1);return;}field('계산 기간','period','number',1,5000,1);if(selected==='bb')field('표준편차','mult','number',0.1,10,0.1);if(selected==='rsi'){field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);}field('선 두께','width','number',1,4,1);field('선 스타일','style','number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);const color=rows[selected].querySelector('.ind-color');if(color){const r=document.createElement('div');r.className='ind-row';r.append('표시 색상',color);body.append(r);color.hidden=false;}}
+    function renderSettings(){cpRows.forEach(r=>parking.append(r));vpRows.forEach(r=>parking.append(r));body.replaceChildren();document.getElementById('settingTitle').textContent=labelFor(selected)+' 설정';if(selected==='cp'){document.getElementById('settingTitle').textContent='현재가 설정';cpRows.forEach(r=>body.append(r));return;}if(selected==='vp'){vpRows.forEach(r=>body.append(r));const pick=document.createElement('button');pick.textContent='차트에서 직접 범위 선택';pick.onclick=()=>{vpGet('vpMode').value='custom';vpGet('vpMode').dispatchEvent(new Event('input'));const cb=Array.from(indCheckboxes).find(c=>c.value==='vp');if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change'));}dialog.close();vpBegin();};body.append(pick);return;}if(['rsi','macd','mao'].includes(selected)){oscSettings();return;}if(selected==='vol'){field('상승봉 색상','up','color');field('하락봉 색상','down','color');field('불투명도 (%)','alpha','number',10,100,1);field('영역 높이 (px)','height','number',55,300,5);return;}field('계산 기간','period','number',1,5000,1);if(selected==='bb')field('표준편차','mult','number',0.1,10,0.1);if(selected==='rsi'){field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);}field('선 두께','width','number',1,4,1);field('선 스타일','style','number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);const color=rows[selected].querySelector('.ind-color');if(color){const r=document.createElement('div');r.className='ind-row';r.append('표시 색상',color);body.append(r);color.hidden=false;}}
     function restoreColor(){for(const [k,row] of Object.entries(rows)){const color=Array.from(indColorInputs).find(x=>x.dataset.ind===k);if(color){color.hidden=true;row.append(color);}}}
     for(const cb of indCheckboxes){const k=cb.value,row=cb.closest('.ind-row');rows[k]=row;const label=cb.parentElement;for(const node of [...label.childNodes])if(node.nodeType===3)node.remove();const span=document.createElement('span');label.append(span);labels[k]=span;const gear=document.createElement('button');gear.type='button';gear.className='ind-gear';gear.textContent='⚙';gear.title='지표 설정';gear.setAttribute('aria-label',labelFor(k)+' 설정');row.append(gear);gear.addEventListener('click',()=>{restoreColor();selected=k;renderSettings();dialog.showModal();});}
     restoreColor();refreshLabels();
@@ -980,16 +1023,44 @@
     indCheckboxes.forEach(cb=>cb.addEventListener('change',applyStyles));applyStyles();
     const osc={};
     let paneFrame=0;
-    function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['rsi','macd','mao'].filter(k=>osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();});}
+    const lowerGuard=document.createElement('div');lowerGuard.id='lowerTouchGuard';lowerGuard.hidden=true;chartContainer.append(lowerGuard);
+    const paneLabels=new Map();
+    function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{
+      paneFrame=0;
+      const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);
+      const series=k=>k==='vol'?volumeSeries:osc[k].main;
+      const findPane=k=>chart.panes().find(p=>p.getSeries().includes(series(k)));
+      keys.forEach((k,i)=>{const pane=findPane(k);if(pane&&pane.paneIndex&&pane.paneIndex()!==i+1&&pane.moveTo)pane.moveTo(i+1);});
+      const panes=chart.panes(), budget=panes.reduce((sum,p)=>sum+p.getHeight(),0);
+      const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||(k==='vol'?90:110)));
+      const sum=desired.reduce((a,b)=>a+b,0), reserve=Math.min(180,Math.max(65,budget*.43)), available=Math.max(0,budget-reserve);
+      const ratio=sum?Math.min(1,available/sum):1;
+      const targets=keys.map((k,i)=>Math.max(30,Math.floor(desired[i]*ratio)));
+      if(keys.length&&budget>0){
+        // Set all stretch factors together, preserving a dedicated main pane.
+        const mainTarget=Math.max(30,budget-targets.reduce((a,b)=>a+b,0));
+        if(panes[0].setStretchFactor){
+          panes[0].setStretchFactor(mainTarget);
+          keys.forEach((k,i)=>findPane(k)?.setStretchFactor(targets[i]));
+        }else keys.forEach((k,i)=>findPane(k)?.setHeight(targets[i]));
+      }
+      requestAnimationFrame(()=>{
+      let y=chart.panes()[0].getHeight();
+      for(const [k,label] of paneLabels){if(!keys.includes(k)){label.remove();paneLabels.delete(k);}}
+      for(const k of keys){const p=findPane(k);if(!p)continue;let label=paneLabels.get(k);if(!label){label=document.createElement('div');label.className='pane-label';label.textContent=k==='vol'?'거래량':k.toUpperCase();chartContainer.append(label);paneLabels.set(k,label);}const rect=p.getHTMLElement?.()?.getBoundingClientRect();label.style.top=((rect?rect.top-chartContainer.getBoundingClientRect().top:y)+3)+'px';y+=p.getHeight()+1;}
+      lowerGuard.hidden=!mobileLayout.matches||!keys.length;lowerGuard.style.top=(chart.panes()[0].getHeight())+'px';
+      vpSchedule();
+      });
+    });}
 
     function smooth(data,n,ema){n=Math.max(1,Math.floor(n));let sum=0,last;const out=[];for(let i=0;i<data.length;i++){sum+=data[i].value;if(i>=n)sum-=data[i-n].value;if(i<n-1)continue;last=ema&&last!==undefined?last+(data[i].value-last)*2/(n+1):sum/n;out.push({time:data[i].time,value:last});}return out;}
-    function updateOscillators(){for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];if(!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig);o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown})));for(const l of o.lines)o.main.removePriceLine(l);o.lines=[];const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.main.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();}
+    function updateOscillators(){for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];if(!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig);o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown})));for(const l of o.lines)o.main.removePriceLine(l);o.lines=[];const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.main.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));}schedulePaneLayout();}
     function oscSettings(){const k=selected;const toggle=(label,key)=>field(label,key,'number',null,null,null,[[1,'표시'],[0,'숨기기']]);if(k==='rsi'){field('RSI 기간','period','number',2,5000,1);field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);toggle('과매수선','highOn');toggle('중심선','midOn');toggle('과매도선','lowOn');}else{field('단기 기간','short','number',1,5000,1);field('장기 기간','long','number',2,5000,1);field('이동평균 방식','method','number',null,null,null,[[0,'SMA'],[1,'EMA']]);toggle('0 기준선','zeroOn');}field('시그널 기간','signal','number',1,5000,1);field('시그널 계산 방식','signalMethod','number',null,null,null,[[0,'SMA'],[1,'EMA']]);toggle(k.toUpperCase()+'선','mainOn');toggle('시그널선','signalOn');toggle('히스토그램','histOn');field('지표 색상','mainColor','color');field('시그널 색상','signalColor','color');field('히스토그램 상승 색상','histUp','color');field('히스토그램 하락 색상','histDown','color');field('지표 선 두께','width','number',1,4,1);field('시그널 선 두께','signalWidth','number',1,4,1);for(const [label,key] of [['지표 선 스타일','style'],['시그널 선 스타일','signalStyle']])field(label,key,'number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);field('영역 높이 (px)','height','number',55,300,5);}
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
-    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:{pinch:true,axisPressedMouseMove:{time:true,price:true}},layout:{panes:{enableResize:!mobileLayout.matches}}});
+    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:{pinch:true,axisPressedMouseMove:{time:true,price:true}},layout:{fontSize:mobileLayout.matches?13:12,panes:{enableResize:!mobileLayout.matches}}});
     touchOptions();mobileLayout.addEventListener('change',()=>{touchOptions();layoutGutter();});
-    const mobileObserver=new ResizeObserver(()=>{if(mobileLayout.matches&&chartContainer.clientHeight>0)layoutGutter();});mobileObserver.observe(chartWrap);
+    const mobileObserver=new ResizeObserver(()=>{if(chartContainer.clientHeight>0)layoutGutter();});mobileObserver.observe(chartWrap);
     vpUpdateTools();
     init();
   </script>
