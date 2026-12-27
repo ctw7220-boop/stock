@@ -1,0 +1,42 @@
+name: Deploy Stock Admin Worker
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stock-admin-worker
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Deploy Worker with secrets
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          ADMIN_DISPATCH_SECRET: ${{ secrets.ADMIN_DISPATCH_SECRET }}
+          GITHUB_ADMIN_TOKEN: ${{ secrets.GITHUB_ADMIN_TOKEN }}
+        run: |
+          umask 077
+          temp=$(mktemp)
+          trap 'rm -f "$temp"' EXIT
+          python3 - "$temp" <<'PY'
+          import json, os, sys
+          vals={k:os.environ.get(k,'') for k in ('ADMIN_PASSWORD','ADMIN_DISPATCH_SECRET','GITHUB_ADMIN_TOKEN')}
+          if len(vals['ADMIN_PASSWORD'])<12 or len(vals['ADMIN_PASSWORD'])>256 or len(vals['ADMIN_DISPATCH_SECRET'])<32 or not vals['GITHUB_ADMIN_TOKEN']:
+              sys.exit('Missing or invalid Worker secrets.')
+          with open(sys.argv[1],'w') as f:
+              json.dump(vals,f)
+          PY
+          npx --yes wrangler@4 deploy --secrets-file "$temp"
