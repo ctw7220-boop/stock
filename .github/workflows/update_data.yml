@@ -6,15 +6,49 @@ on:
         description: '종목 코드 (빈칸: 전체)'
         required: false
         type: string
+      auth_ts:
+        description: 'Worker authorization timestamp'
+        required: true
+        type: string
+      auth_nonce:
+        description: 'Worker authorization nonce'
+        required: true
+        type: string
+      auth_sig:
+        description: 'Worker authorization signature'
+        required: true
+        type: string
   schedule:
     - cron: '30 7 * * 1-5'
+  push:
+    paths:
+      - 'index.html'
+      - 'admin.html'
+      - 'admin-config.js'
+      - 'data/**'
+      - '.github/workflows/update_data.yml'
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: stock-data
   cancel-in-progress: false
 jobs:
+  authorize:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify authorization
+        env:
+          ADMIN_DISPATCH_SECRET: ${{ secrets.ADMIN_DISPATCH_SECRET }}
+        run: python3 scripts/verify_dispatch.py
   update:
+    needs: authorize
+    if: github.event_name != 'push'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -38,16 +72,32 @@ jobs:
           git add data/
           git diff --cached --quiet || git commit -m 'Update stock data'
           git push
+  package:
+    needs: [authorize, update]
+    if: always() && needs.authorize.result == 'success' && (needs.update.result == 'success' || (github.event_name == 'push' && needs.update.result == 'skipped'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
       - name: Prepare site
+        env:
+          ADMIN_WORKER_URL: ${{ vars.ADMIN_WORKER_URL }}
         run: |
-          mkdir -p public
+          mkdir -p public/data
           cp index.html admin.html public/
-          cp -r data public/
+          cp data/*.json public/data/
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          Path('public/admin-config.js').write_text('window.STOCK_ADMIN_URL = '+json.dumps(os.getenv('ADMIN_WORKER_URL',''))+';\n')
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
   deploy:
-    needs: update
+    needs: package
     permissions:
       pages: write
       id-token: write
