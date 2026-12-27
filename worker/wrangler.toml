@@ -4,9 +4,9 @@ compatibility_date = "2026-01-01"
 workers_dev = true
 
 [vars]
-GITHUB_REPOSITORY = "OWNER/REPOSITORY"
+GITHUB_REPOSITORY = "ctw7220-boop/stock"
 GITHUB_REF = "main"
-SITE_URL = "https://OWNER.github.io/REPOSITORY/"
+SITE_URL = "https://ctw7220-boop.github.io/stock/"
 
 [[ratelimits]]
 name = "AUTH_RATE_LIMIT"
