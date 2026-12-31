@@ -379,7 +379,7 @@
     <form id="drawForm">
       <div class="dialog-head"><strong id="drawDialogTitle">도형 설정</strong><button type="button" id="drawOptionClose" aria-label="닫기">✕</button></div>
       <label class="ind-row">선 색상 <input type="color" name="line" value="#f5c542"></label>
-      <label class="ind-row">선 두께 <input type="number" name="width" min="1" max="6" step="1" required value="2"></label>
+      <label class="ind-row">선 두께 <input type="number" name="width" min="1" max="6" step="1" required value="1"></label>
       <label class="ind-row">선 스타일 <select name="dash"><option value="solid">실선</option><option value="dash">파선</option><option value="dot">점선</option></select></label>
       <label class="ind-row">선 불투명도 <span class="draw-range"><input type="range" name="lineOpacity" min="0" max="100" value="100"><output id="drawLineOpacityValue">100%</output></span></label>
       <label class="ind-row">배경 채우기 <input type="checkbox" name="fill" checked></label>
@@ -512,10 +512,10 @@
     const ma5Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma5, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
     const ma20Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma20, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
     const ma50Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma50, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
-    const ma200Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma200, lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
-    const ma400Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma400, lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
-    const ma800Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma800, lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false });
-    const vwma100Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.vwma100, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
+    const ma200Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma200, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const ma400Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma400, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const ma800Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.ma800, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    const vwma100Series = chart.addSeries(LightweightCharts.LineSeries, { color: indColors.vwma100, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
 
     const bbUpperSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.8), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
     const bbMidSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.45), lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
@@ -524,7 +524,7 @@
     let volumeSeries=null;
     const rsiSeries = chart.addSeries(LightweightCharts.LineSeries, {
       color: indColors.rsi,
-      lineWidth: 1.5,
+      lineWidth: 1,
       priceScaleId: 'rsi',
       priceLineVisible: false,
       lastValueVisible: true,
@@ -1142,7 +1142,7 @@
       const canvas=document.createElement('canvas');canvas.id='drawCanvas';canvas.setAttribute('aria-hidden','true');chartContainer.append(canvas);
       const surface=document.createElement('div');surface.id='drawSurface';surface.hidden=true;surface.setAttribute('aria-hidden','true');chartContainer.append(surface);
       const ctx=canvas.getContext('2d'), ts=chart.timeScale();
-      const defaults={rect:{line:'#f5c542',width:2,dash:'solid',fill:true,fillColor:'#f5c542',opacity:15,lineOpacity:100},ellipse:{line:'#39b9de',width:2,dash:'solid',fill:true,fillColor:'#39b9de',opacity:15,lineOpacity:100}};
+      const defaults={rect:{line:'#f5c542',width:1,dash:'solid',fill:true,fillColor:'#f5c542',opacity:15,lineOpacity:100},ellipse:{line:'#39b9de',width:1,dash:'solid',fill:true,fillColor:'#39b9de',opacity:15,lineOpacity:100}};
       defaults.longRect={...defaults.rect};defaults.longEllipse={...defaults.ellipse};
       Object.assign(defaults,{vline:{...defaults.rect,fill:false,line:'#9bbbed'},hline:{...defaults.rect,fill:false,line:'#9bbbed'},trend:{...defaults.rect,fill:false,line:'#f5c542',snap:'nearest'},cycle:{...defaults.rect,fill:false,line:'#a879e6',dash:'dash',repeats:5},fib:{...defaults.rect,line:'#39b9de',fill:false,levels:'0,23.6,38.2,50,61.8,78.6,100',extend:true,prices:true}});
       const names={rect:'사각형',ellipse:'타원',longRect:'긴 사각형',longEllipse:'긴 타원',vline:'수직선',hline:'수평선',trend:'추세선',cycle:'사이클 구간',fib:'피보나치 조정대'};
