@@ -499,13 +499,56 @@
  .position-grip{padding:3px 4px;line-height:13px;font-size:11px}
  .position-grip-projection,.position-grip-rate{font-size:10px}
 }
+
+#symbolTopRow{display:flex;flex:1 1 100%;min-width:0;align-items:center;gap:7px}
+#symbolSelect[hidden]{display:none!important}
+#symbolPickerButton{max-width:68%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:7px 10px;min-height:36px;color:var(--strong);font-size:14px}
+#symbolStatus{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mainSettingsButton{margin-left:auto;flex:0 0 auto;min-width:38px;min-height:36px;font-size:21px;line-height:1;padding:4px 9px;color:var(--strong)}
+#symbolPicker,#mainSettings{border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);box-sizing:border-box;padding:16px;width:min(460px,calc(100vw - 24px));max-width:none}
+#symbolPicker{height:min(76dvh,650px);max-height:76dvh;overflow:hidden}
+#symbolPicker[open],#mainSettings[open]{display:flex;flex-direction:column;gap:10px}
+#symbolPicker::backdrop,#mainSettings::backdrop{background:#0007}
+.stock-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:0 0 auto}
+.stock-dialog-head strong{font-size:17px}
+.stock-dialog-head button,.stock-market-filter button,.stock-setting-action,.stock-pick-row{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:6px;padding:9px 12px;font:inherit;cursor:pointer}
+#symbolSearch{flex:0 0 auto;min-height:42px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text);font-size:16px;padding:8px 12px;box-sizing:border-box;width:100%}
+.stock-market-filter{display:flex;gap:5px;flex:0 0 auto}.stock-market-filter button{flex:1;min-height:38px}
+.stock-market-filter button.active{background:#2962ff;color:white;border-color:#2962ff}
+#symbolPickerList{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;display:flex;flex-direction:column;gap:5px}
+.stock-pick-row{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;min-height:50px;flex:0 0 auto}
+.stock-pick-row[aria-pressed="true"]{border-color:#2962ff;background:var(--hover)}
+.stock-pick-row strong{display:block;overflow-wrap:anywhere}.stock-pick-row small{display:block;color:var(--muted2);font-size:12px}
+#symbolPickerMessage,#backupMessage{color:var(--muted2);font-size:13px;min-height:1em;margin:0;overflow-wrap:anywhere}
+#mainSettings{max-height:85vh;max-height:85dvh;overflow:hidden;overscroll-behavior:contain}.stock-settings-scroll{display:flex;flex-direction:column;gap:10px;min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+.stock-setting-action{text-align:left;min-height:44px}.stock-setting-action strong,.stock-setting-action small{display:block}.stock-setting-action small{color:var(--muted2);font-size:12px;margin-top:3px}
+.position-grip{padding-right:27px}
+.position-grip-delete{position:absolute;z-index:2;pointer-events:auto;touch-action:manipulation;cursor:pointer;box-sizing:border-box;width:24px;height:24px;min-height:0;display:grid;place-items:center;line-height:1;font-size:17px;padding:0;color:var(--text);background:var(--panel);border:0;border-left:1px solid var(--border);border-bottom:1px solid var(--border);border-radius:0 3px 0 4px}
+.position-grip-delete[hidden]{display:none!important}.position-grip-delete:hover,.position-grip-delete:focus-visible{background:#d84348;color:#fff}
+/* Keep the modal header outside the scrolling area, even on mobile. */
+#indicatorDialog[open],#drawDialog[open],#positionDialog[open]{display:flex;flex-direction:column;overflow:hidden;max-height:85vh;max-height:85dvh;box-sizing:border-box}
+#positionDialog #positionForm,#drawDialog #drawForm{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;overflow:hidden}
+#indicatorDialog #settingBody,#drawDialog .stock-modal-scroll,#positionDialog .stock-modal-scroll{min-height:0;flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:3px}
+#indicatorDialog .dialog-head,#drawDialog .dialog-head,#positionDialog .dialog-head,#indicatorDialog .dialog-foot,#drawDialog .dialog-foot,#positionDialog .dialog-foot{flex:0 0 auto}
+/* Sticky header is opaque and stays above scrollable settings in every modal. */
+#indicatorDialog .dialog-head,#drawDialog .dialog-head,#positionDialog .dialog-head,#mainSettings .stock-dialog-head,#positionQuickEditor .quick-editor-head{position:sticky;top:0;z-index:20;background:var(--panel);padding:8px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#indicatorDialog .dialog-head>button,#drawDialog .dialog-head>button,#positionDialog .dialog-head>button,.stock-dialog-head>button{flex-shrink:0}
+@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+ #symbolPickerButton,#mainSettingsButton{min-height:40px}#symbolPickerButton{max-width:67%}
+ #symbolPicker{inset:auto 0 0;margin:0;width:100%;height:84dvh;max-height:84dvh;padding:14px 14px max(12px,env(safe-area-inset-bottom));border-radius:15px 15px 0 0}
+ .stock-pick-row{min-height:54px}#symbolStatus{font-size:11px!important}#mainSettings{width:min(420px,calc(100vw - 20px))}
+ .position-grip-delete{width:26px;height:26px}.position-grip{padding-right:29px}
+}
 </style>
 </head>
 <body>
   <div class="toolbar">
-    <button type="button" class="ind-toggle-btn" onclick="location.href='admin.html'">운영 권한</button>
-    <label for="symbolSelect">종목 선택:</label>
-    <select id="symbolSelect" disabled><option value="">종목 목록 불러오는 중</option></select><span id="symbolStatus" role="status" style="font-size:12px;color:#f5c542"></span>
+    <div id="symbolTopRow">
+      <button type="button" class="ind-toggle-btn" id="symbolPickerButton" aria-haspopup="dialog" aria-controls="symbolPicker" aria-expanded="false">종목 선택 ▾</button>
+      <select id="symbolSelect" hidden disabled aria-hidden="true" tabindex="-1"><option value="">종목 목록 불러오는 중</option></select>
+      <span id="symbolStatus" role="status" style="font-size:12px"></span>
+      <button type="button" class="ind-toggle-btn" id="mainSettingsButton" aria-label="운영 및 백업 설정" title="운영 및 백업 설정" aria-haspopup="dialog">⚙</button>
+    </div>
 
     <div class="tf-group" id="tfGroup">
       <button type="button" class="tf-btn" data-tf="5m">5분</button>
@@ -592,6 +635,21 @@
     </div>
   </div>
 
+  <dialog id="symbolPicker" aria-labelledby="symbolPickerTitle">
+    <div class="stock-dialog-head"><strong id="symbolPickerTitle">종목 선택</strong><button type="button" id="symbolPickerClose" aria-label="닫기">✕</button></div>
+    <input type="search" id="symbolSearch" aria-label="등록 종목 검색" placeholder="종목명 또는 종목코드 검색">
+    <div class="stock-market-filter" aria-label="시장 필터"><button type="button" data-market="ALL" class="active" aria-pressed="true">전체</button><button type="button" data-market="KR" aria-pressed="false">국내</button><button type="button" data-market="US" aria-pressed="false">미국</button></div>
+    <p id="symbolPickerMessage" role="status"></p><div id="symbolPickerList" aria-label="등록된 종목"></div>
+  </dialog>
+  <dialog id="mainSettings" aria-labelledby="mainSettingsTitle">
+    <div class="stock-dialog-head"><strong id="mainSettingsTitle">설정</strong><button type="button" id="mainSettingsClose" aria-label="닫기">✕</button></div>
+    <div class="stock-settings-scroll">
+    <button type="button" class="stock-setting-action" id="goAdmin"><strong>운영 권한</strong><small>종목 추가 및 데이터 수집</small></button>
+    <button type="button" class="stock-setting-action" id="backupExport"><strong>설정 백업 다운로드</strong><small>지표, 도형, 진입가·익절·손절, 테마 저장</small></button>
+    <button type="button" class="stock-setting-action" id="backupImport"><strong>설정 파일 불러오기</strong><small>백업 파일로 이전 설정 복원</small></button>
+    <input type="file" id="backupFile" accept=".json,application/json" hidden><p id="backupMessage" role="status"></p>
+  </div>
+  </dialog>
   <div class="chart-wrapper" id="chartWrapper">
     <section id="positionPanel" aria-label="종목 현재가 및 평가손익">
       <div class="position-quote"><span>현재가</span><strong id="positionQuote">—</strong><button type="button" id="positionEdit" disabled title="진입가·수량·익절가·손절가 설정" aria-label="진입가 및 수량 설정">⚙</button></div>
@@ -613,6 +671,7 @@
   <dialog id="positionDialog" aria-labelledby="positionTitle">
     <form id="positionForm">
       <div class="dialog-head"><strong id="positionTitle">진입가 설정</strong><button type="button" id="positionClose" aria-label="닫기">✕</button></div>
+      <div class="stock-modal-scroll">
       <label class="position-field" for="positionPrice"><span id="positionPriceLabel">진입가 (1주당 원)</span><span class="position-price-input"><input id="positionPrice" name="price" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" required placeholder="예: 70000"><button type="button" data-pick-position="positionPrice">차트 선택</button></span></label>
       <label class="position-check"><input id="positionShowEntry" type="checkbox" checked> 진입가 선 표시</label>
       <label class="position-field" for="positionQty">보유 수량 (주)<input id="positionQty" name="quantity" type="number" inputmode="numeric" min="1" max="1000000000" step="1" required placeholder="예: 10"></label>
@@ -640,6 +699,7 @@
       </div>
       <p class="position-note">최근 저장 시세 기준입니다. 익절가·손절가는 표시용이며 주문을 실행하지 않습니다. 입력 정보는 이 브라우저에만 저장됩니다.</p>
       <p id="positionError" role="status" hidden></p>
+      </div>
       <div class="dialog-foot"><button type="button" id="positionClear">삭제</button><button type="submit" id="positionSave">저장</button></div>
     </form>
   </dialog>
@@ -647,6 +707,7 @@
   <dialog id="drawDialog">
     <form id="drawForm">
       <div class="dialog-head"><strong id="drawDialogTitle">도형 설정</strong><button type="button" id="drawOptionClose" aria-label="닫기">✕</button></div>
+      <div class="stock-modal-scroll">
       <label class="ind-row">선 색상 <input type="color" name="line" value="#f5c542"></label>
       <label class="ind-row">선 두께 <span class="draw-range"><input type="range" name="width" min="1" max="6" step="1" value="1"><output id="drawWidthValue">1</output></span></label>
       <label class="ind-row">선 스타일 <select name="dash"><option value="solid">실선</option><option value="dash">파선</option><option value="dot">점선</option></select></label>
@@ -663,6 +724,7 @@
       </div>
       <label class="ind-row" id="drawExtendRow">오른쪽 연장 <input type="checkbox" name="extend" checked></label>
       <label class="ind-row" id="drawPricesRow">가격 표시 <input type="checkbox" name="prices" checked></label>
+      </div>
       <div class="dialog-foot"><button type="button" id="drawOptionReset">기본값</button><button type="submit">완료</button></div>
     </form>
   </dialog>
@@ -1215,10 +1277,26 @@
         const rate=document.createElement('span');rate.className='position-grip-rate';
         projection.append(projected,rate);handle.append(caption,projection);
         const leader=document.createElement('span');leader.className='position-grip-leader';leader.style.setProperty('--grip-color',def.color);leader.hidden=true;
-        handle.dataset.kind=def.kind;positionRail.append(leader,handle);
-        const v={def,line,handle,qty,price,projected,rate,leader};positionLines.push(v);refreshPositionGrip(v);bindPositionDrag(v);
+        const remove=document.createElement('button');remove.type='button';remove.className='position-grip-delete';remove.textContent='×';remove.title=def.name+' 삭제';remove.setAttribute('aria-label',def.name+' 삭제');remove.hidden=true;
+        handle.dataset.kind=def.kind;positionRail.append(leader,handle,remove);
+        const v={def,line,handle,qty,price,projected,rate,leader,remove};positionLines.push(v);refreshPositionGrip(v);bindPositionDrag(v);
+        remove.addEventListener('pointerdown',e=>e.stopPropagation());
+        remove.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();deletePositionGrip(v);});
       }
       schedulePositionRail();
+    }
+    function deletePositionGrip(v){
+      if(positionDrag||!positionData||!targetForDef(v.def))return;
+      if(v.def.kind==='entry'){
+        if((positionData.takes.length||positionData.stops.length)&&!confirm('진입가 삭제 시 익절가·손절가도 함께 삭제됩니다. 삭제할까요?'))return;
+        positionData=null;
+      }else{
+        const key=v.def.kind==='take'?'takes':'stops';positionData[key]=positionData[key].filter(t=>t.id!==v.def.id);
+      }
+      closePositionQuickEditor();cancelPositionPick(false);
+      const saved=writePosition(positionSymbol,positionData);
+      syncPositionLines();renderPosition();
+      if(!saved)quickMessage('브라우저 저장소에 저장하지 못했습니다.');
     }
     function schedulePositionRail(){if(!positionRailFrame)positionRailFrame=requestAnimationFrame(updatePositionRail);}
     let positionRailReserve=0;
@@ -1241,6 +1319,7 @@
     }
     function placePositionLabel(v,center,right,y){
       v.handle.style.right=right+'px';v.handle.style.top=center+'px';
+      if(v.remove){v.remove.hidden=positionDrag?.v===v;v.remove.style.right=(right+1)+'px';v.remove.style.top=Math.max(0,center-v.handle.offsetHeight/2+1)+'px';}
       if(Number.isFinite(y)&&Math.abs(center-y)>4){
         const leader=v.leader;leader.hidden=false;leader.style.right=(right-2)+'px';
         leader.style.top=Math.min(center,y)+'px';leader.style.height=Math.abs(center-y)+'px';
@@ -1258,7 +1337,7 @@
       const drag=positionDrag;
       for(const v of positionLines){
         const y=candleSeries.priceToCoordinate(v.def.price);
-        v.leader.hidden=true;
+        v.leader.hidden=true;if(v.remove)v.remove.hidden=true;
         if(drag?.v===v){v.handle.hidden=false;continue;}
         v.handle.hidden=!Number.isFinite(y)||y<0||y>h;
         if(!v.handle.hidden)visible.push({v,y,height:Math.max(28,v.handle.offsetHeight)});
@@ -1271,7 +1350,7 @@
         const right=el.column*stride+4,center=el.top+el.height/2;
         placePositionLabel(el.v,center,right,el.y);placed.add(el.v);
       }
-      for(const el of visible)el.v.handle.hidden=!placed.has(el.v);
+      for(const el of visible){const hidden=!placed.has(el.v);el.v.handle.hidden=hidden;if(el.v.remove)el.v.remove.hidden=hidden;}
       let reserve=packed.columns.length?packed.columns.length*stride:0;
       if(drag&&positionLines.includes(drag.v)){
         const v=drag.v,half=Math.min(h/2,Math.max(14,v.handle.offsetHeight/2));
@@ -1756,30 +1835,67 @@
       });
     });
 
-    async function init() {
-      const status = document.getElementById('symbolStatus');
-      try {
-        const res = await fetch('./data/symbols.json', {cache:'no-store'});
-        if (!res.ok) throw new Error('symbols.json 읽기 실패: HTTP '+res.status);
-        const symbols = await res.json();
-        if (!Array.isArray(symbols)) throw new Error('symbols.json 배열 형식 오류');
-        const seen = new Set();
-        const valid = symbols.filter(s=>s&&typeof s.code==='string'&&typeof s.name==='string'&&s.name.trim())
+    const symbolPicker=document.getElementById('symbolPicker'),symbolPickerButton=document.getElementById('symbolPickerButton'),symbolSearch=document.getElementById('symbolSearch'),symbolPickerList=document.getElementById('symbolPickerList'),symbolPickerMessage=document.getElementById('symbolPickerMessage');
+    let symbolMarketFilter='ALL',symbolListRequest=0;
+    function updateSymbolButton(){
+      const item=symbolMeta.get(symbolSelect.value);
+      symbolPickerButton.textContent=item?item.name+' ('+item.code+') ▾':'종목 선택 ▾';
+    }
+    function renderSymbolPicker(){
+      const words=symbolSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      const rows=[...symbolMeta.values()].filter(item=>(symbolMarketFilter==='ALL'||item.market===symbolMarketFilter)&&words.every(word=>(item.name+' '+item.code+' '+(item.exchange||'')).toLowerCase().includes(word)));
+      symbolPickerList.replaceChildren();
+      for(const item of rows){
+        const btn=document.createElement('button');btn.type='button';btn.className='stock-pick-row';btn.setAttribute('aria-pressed',String(symbolSelect.value===item.code));
+        const info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small'),check=document.createElement('span');
+        name.textContent=item.name;meta.textContent=item.code+' · '+(item.market==='US'?'미국 / '+(item.exchange||'USD'):'국내 / KRW');
+        check.textContent=symbolSelect.value===item.code?'✓':'';
+        info.append(name,meta);btn.append(info,check);
+        btn.onclick=()=>{symbolSelect.value=item.code;updateSymbolButton();symbolPicker.close();symbolSelect.dispatchEvent(new Event('change',{bubbles:true}));};
+        symbolPickerList.append(btn);
+      }
+      symbolPickerMessage.textContent=rows.length?rows.length+'개 종목':'검색 결과가 없습니다.';
+    }
+    async function refreshRegisteredSymbols(initial=false){
+      const request=++symbolListRequest,status=document.getElementById('symbolStatus');
+      try{
+        const res=await fetch('./data/symbols.json',{cache:'no-store'});
+        if(!res.ok)throw new Error('종목 목록을 읽을 수 없습니다. HTTP '+res.status);
+        const symbols=await res.json();
+        if(!Array.isArray(symbols))throw new Error('종목 목록 형식 오류');
+        if(request!==symbolListRequest)return;
+        const seen=new Set();
+        const valid=symbols.filter(s=>s&&typeof s.code==='string'&&typeof s.name==='string'&&s.name.trim())
           .map(s=>({...s,market:String(s.market||'KR').toUpperCase()}))
           .filter(s=>(s.market==='KR'?/^\d{6}$/.test(s.code):s.market==='US'&&s.code.length<=10&&/^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)?$/.test(s.code))&&!seen.has(s.code)&&seen.add(s.code));
+        const prior=symbolSelect.value,desired=(initial||!prior)?(lastChart.symbol||prior):prior;
         symbolMeta.clear();for(const row of valid)symbolMeta.set(row.code,row);
-        symbolSelect.replaceChildren(...groupedSymbols(valid));
-        if (!valid.length) throw new Error('등록된 종목이 없습니다.');
-        if(valid.some(s=>s.code===lastChart.symbol))symbolSelect.value=lastChart.symbol;
-        symbolSelect.disabled = false;
-        status.textContent = `${valid.length}개 종목`;
-        await loadChartData(symbolSelect.value,currentTf);
-      } catch(err) {
-        symbolSelect.replaceChildren(new Option('종목 없음',''));
-        symbolSelect.disabled = true;
-        status.textContent = err.message;
+        symbolSelect.replaceChildren(...groupedSymbols(valid));symbolSelect.disabled=!valid.length;
+        if(valid.some(s=>s.code===desired))symbolSelect.value=desired;
+        updateSymbolButton();renderSymbolPicker();
+        if(!valid.length){status.textContent='등록된 종목 없음';return;}
+        status.textContent=(isUS()?'미국 · USD':'국내 · KRW')+' · '+valid.length+'개 종목';
+        if(initial||prior!==symbolSelect.value)await loadChartData(symbolSelect.value,currentTf);
+      }catch(err){
+        if(request!==symbolListRequest)return;
+        if(!symbolMeta.size){symbolSelect.disabled=true;status.textContent=err.message;}
+        symbolPickerMessage.textContent='목록 갱신 실패. '+(symbolMeta.size?'기존 목록을 표시합니다.':'잠시 후 다시 시도하세요.');
       }
     }
+    function closeSymbolPicker(){if(symbolPicker.open)symbolPicker.close();}
+    symbolPickerButton.onclick=()=>{
+      if(symbolPicker.open)return;
+      closeIndicatorPicker();symbolSearch.value='';symbolMarketFilter='ALL';
+      for(const b of symbolPicker.querySelectorAll('[data-market]')){b.classList.toggle('active',b.dataset.market==='ALL');b.setAttribute('aria-pressed',String(b.dataset.market==='ALL'));}
+      renderSymbolPicker();symbolPickerList.scrollTop=0;symbolPicker.showModal();symbolPickerButton.setAttribute('aria-expanded','true');refreshRegisteredSymbols(false);
+    };
+    document.getElementById('symbolPickerClose').onclick=closeSymbolPicker;
+    symbolPicker.onclose=()=>symbolPickerButton.setAttribute('aria-expanded','false');
+    symbolSearch.oninput=()=>{renderSymbolPicker();symbolPickerList.scrollTop=0;};
+    for(const b of symbolPicker.querySelectorAll('[data-market]'))b.onclick=()=>{
+      symbolMarketFilter=b.dataset.market;for(const other of symbolPicker.querySelectorAll('[data-market]')){other.classList.toggle('active',other===b);other.setAttribute('aria-pressed',String(other===b));}renderSymbolPicker();symbolPickerList.scrollTop=0;
+    };
+    async function init(){await refreshRegisteredSymbols(true);}
 
     // Estimated volume profile: distribute each candle volume by price overlap.
     const ichiCanvas=document.createElement('canvas');ichiCanvas.id='ichiCloud';ichiCanvas.hidden=true;
@@ -3134,6 +3250,78 @@
     }
     themeSelect.addEventListener('change',()=>applyThemePreference(themeSelect.value,true));
     mobileLayout.addEventListener('change',()=>{if(themeSelect.value==='auto')applyThemePreference('auto');});
+    // Chart keys only; no credentials, cookies or unrelated localStorage.
+    const exactBackupKeys=new Set(['stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
+    const backupDynamicKey=/^stock_(?:position_v1|draw_shapes_shared_v2|draw_sharing_v3):[A-Z0-9.-]{1,10}$|^stock_draw_shapes_(?:v1|optional_v3):[A-Z0-9.-]{1,10}:(?:5m|15m|60m|4h|1d|1w|1M|1y)$/;
+    const isBackupKey=key=>exactBackupKeys.has(key)||backupDynamicKey.test(key);
+    function readChartSettings(){
+      const out=Object.create(null);
+      for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key&&isBackupKey(key)){const value=localStorage.getItem(key);if(value!==null)out[key]=value;}}
+      return out;
+    }
+    function validateBackupValue(key,value){
+      if(typeof value!=='string'||value.length>4000000)return false;
+      if(key==='stock_chart_theme_v1')return ['auto','light','dark','black'].includes(value);
+      if(/^stock_(?:vp|cp)/.test(key))return /^[A-Za-z0-9#.+-]{1,64}$/.test(value);
+      let parsed;try{parsed=JSON.parse(value);}catch{return false;}
+      if(key==='stock_draw_lock_v1'&&typeof parsed!=='boolean')return false;
+      if(key.startsWith('stock_draw_sharing_v3:')&&parsed!==null&&!validTimeframes.has(parsed))return false;
+      if((key==='stock_active_indicators_v1'||key==='stock_bb_presets_v1'||key.startsWith('stock_draw_shapes_'))&&!Array.isArray(parsed))return false;
+      if((key==='stock_last_chart_v1'||key==='tv_chart_ind_colors_v1'||key==='stock_indicator_options'||key.startsWith('stock_average_groups_')||key==='stock_draw_style_v1'||key.startsWith('stock_position_v1:'))&&(!parsed||typeof parsed!=='object'||Array.isArray(parsed)))return false;
+      let count=0;
+      const safeString=v=>v.length<=4000&&!v.includes('<')&&!v.includes('>')&&!v.includes(String.fromCharCode(0));
+      function safe(v,depth){
+        if(++count>300000||depth>24)return false;
+        if(v===null||typeof v==='boolean')return true;
+        if(typeof v==='number')return Number.isFinite(v);
+        if(typeof v==='string')return safeString(v);
+        if(Array.isArray(v))return v.every(x=>safe(x,depth+1));
+        if(typeof v==='object')return Object.keys(v).every(k=>!['__proto__','constructor','prototype'].includes(k)&&safeString(k)&&safe(v[k],depth+1));
+        return false;
+      }
+      return safe(parsed,0);
+    }
+    function parseChartBackup(raw){
+      const file=JSON.parse(raw);
+      if(!file||file.schema!=='stock-chart-settings'||file.version!==1||!file.settings||typeof file.settings!=='object'||Array.isArray(file.settings))throw new Error('지원하지 않는 설정 백업 파일입니다.');
+      const entries=Object.entries(file.settings);
+      if(!entries.length||entries.length>10000)throw new Error('복원할 설정이 없거나 항목이 너무 많습니다.');
+      if(entries.some(([key,value])=>!isBackupKey(key)||!validateBackupValue(key,value)))throw new Error('손상되었거나 지원하지 않는 설정이 있습니다. 기존 설정은 변경하지 않았습니다.');
+      return Object.fromEntries(entries);
+    }
+    function restoreChartSettings(settings){
+      const previous=readChartSettings();
+      function clearChart(){for(const key of Object.keys(readChartSettings()))localStorage.removeItem(key);}
+      try{clearChart();for(const [key,value] of Object.entries(settings))localStorage.setItem(key,value);}
+      catch(err){
+        try{clearChart();for(const [key,value] of Object.entries(previous))localStorage.setItem(key,value);}
+        catch{throw new Error('저장소 복구 실패. 원본 백업 파일을 보관하세요.');}
+        throw new Error('저장 공간 부족 또는 권한 오류입니다. 이전 설정을 복구했습니다.');
+      }
+    }
+    const mainSettings=document.getElementById('mainSettings'),backupMessage=document.getElementById('backupMessage'),backupFile=document.getElementById('backupFile');
+    document.getElementById('mainSettingsButton').onclick=()=>{if(!mainSettings.open){closeIndicatorPicker();backupMessage.textContent='';mainSettings.showModal();}};
+    document.getElementById('mainSettingsClose').onclick=()=>mainSettings.close();
+    document.getElementById('goAdmin').onclick=()=>{mainSettings.close();location.href='admin.html';};
+    document.getElementById('backupExport').onclick=()=>{
+      try{
+        const settings=readChartSettings(),json=JSON.stringify({schema:'stock-chart-settings',version:1,exportedAt:new Date().toISOString(),settings},null,2);
+        const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+        const a=document.createElement('a');a.href=url;a.download='stock-chart-settings-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+        backupMessage.textContent='설정 '+Object.keys(settings).length+'개를 다운로드합니다. 개인 투자 정보가 포함될 수 있으므로 보관에 주의하세요.';
+      }catch{backupMessage.textContent='백업 실패. 브라우저 저장소 권한을 확인하세요.';}
+    };
+    document.getElementById('backupImport').onclick=()=>{backupFile.value='';backupFile.click();};
+    backupFile.onchange=async()=>{
+      const file=backupFile.files?.[0];if(!file)return;
+      try{
+        if(file.size>8*1024*1024)throw new Error('백업 파일은 8MB 이하만 지원합니다.');
+        const restored=parseChartBackup(await file.text());
+        if(!confirm('설정 '+Object.keys(restored).length+'개를 복원하면 현재 차트 설정은 백업 내용으로 교체됩니다. 복원할까요?')){backupMessage.textContent='복원을 취소했습니다.';return;}
+        restoreChartSettings(restored);backupMessage.textContent='복원 완료. 페이지를 새로고침합니다.';location.reload();
+      }catch(err){backupMessage.textContent=err.message||'복원할 수 없습니다.';}
+      finally{backupFile.value='';}
+    };
     vpUpdateTools();
     init();
   </script>
