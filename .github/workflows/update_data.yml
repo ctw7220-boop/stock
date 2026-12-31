@@ -20,12 +20,16 @@ on:
         type: string
   schedule:
     - cron: '30 7 * * 1-5'
+    - cron: '30 7 * * 6' # 미국 금요일 장 마감 후
   push:
     paths:
       - 'index.html'
       - 'admin.html'
       - 'admin-config.js'
       - 'data/**'
+      - 'data1.py'
+      - 'stock_us.py'
+      - 'scripts/verify_dispatch.py'
       - '.github/workflows/update_data.yml'
 permissions:
   contents: read
@@ -46,6 +50,8 @@ jobs:
         run: python3 scripts/verify_dispatch.py
   update:
     needs: authorize
+    outputs:
+      data_committed: ${{ steps.commit.outcome }}
     if: github.event_name != 'push'
     permissions:
       contents: write
@@ -60,21 +66,33 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - name: Collect
+        id: collect
+        continue-on-error: true
         env:
           KIWOOM_APP_KEY: ${{ secrets.KIWOOM_APP_KEY }}
           KIWOOM_SECRET_KEY: ${{ secrets.KIWOOM_SECRET_KEY }}
           STOCK_CODE: ${{ inputs.stock_code }}
+          STOCK_MARKET: ${{ github.event_name == 'schedule' && github.event.schedule == '30 7 * * 6' && 'US' || '' }}
+          KIWOOM_MODE: ${{ vars.KIWOOM_MODE || 'mock' }}
+          KIWOOM_US_MODE: ${{ vars.KIWOOM_US_MODE || vars.KIWOOM_MODE || 'mock' }}
+          KIWOOM_US_BAR_TZ: ${{ vars.KIWOOM_US_BAR_TZ || 'America/New_York' }}
+          KIWOOM_US_APP_KEY: ${{ secrets.KIWOOM_US_APP_KEY }}
+          KIWOOM_US_SECRET_KEY: ${{ secrets.KIWOOM_US_SECRET_KEY }}
         run: python data1.py
       - name: Commit data
+        id: commit
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add data/
           git diff --cached --quiet || git commit -m 'Update stock data'
           git push
+      - name: Report collection errors
+        if: steps.collect.outcome == 'failure'
+        run: echo "Some data collection failed; successful files were committed." && exit 1
   package:
     needs: [authorize, update]
-    if: always() && needs.authorize.result == 'success' && (needs.update.result == 'success' || (github.event_name == 'push' && needs.update.result == 'skipped'))
+    if: always() && needs.authorize.result == 'success' && (needs.update.result == 'success' || (needs.update.result == 'failure' && needs.update.outputs.data_committed == 'success') || (github.event_name == 'push' && needs.update.result == 'skipped'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
