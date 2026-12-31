@@ -206,7 +206,7 @@
  .toolbar {flex:0 0 auto;margin:0;gap:5px;position:relative;z-index:40;}
  .toolbar select {max-width:65vw;font-size:16px;}
  .tf-group {width:100%;flex-wrap:nowrap;gap:3px;}
- .tf-btn {flex:1;min-width:0;padding:7px 2px;font-size:12px;}
+ .tf-btn {flex:1;min-width:0;padding:7px 1px;font-size:12px;white-space:nowrap;}
  .chart-wrapper {display:flex;flex-direction:column;flex:1 1 0;min-height:0;height:auto;overflow:hidden;}
  #chart {touch-action:none;overscroll-behavior:none;}
  #vpTools {flex:0 0 auto;}
@@ -328,6 +328,7 @@
       <button type="button" class="tf-btn active" data-tf="1d">일봉</button>
       <button type="button" class="tf-btn" data-tf="1w">주봉</button>
       <button type="button" class="tf-btn" data-tf="1M">월봉</button>
+      <button type="button" class="tf-btn" data-tf="1y">년봉</button>
     </div>
 
     <div id="indicatorToolRow">
@@ -371,7 +372,7 @@
     <div class="ind-wrapper" id="drawWrapper">
       <button type="button" class="ind-toggle-btn" id="drawToggle" aria-expanded="false" aria-controls="drawMenu">도구 선택 ▾</button>
       <div class="ind-menu" id="drawMenu">
-        <div class="ind-row draw-manage-row"><button type="button" class="draw-choice draw-clear-all" id="drawClearAll" disabled><span class="draw-tool-icon" aria-hidden="true">×</span>모두 삭제</button></div>
+        <div class="ind-row draw-manage-row"><button type="button" class="draw-choice draw-clear-all" id="drawClearAll" aria-label="현재 종목 모든 시간봉의 도형 모두 삭제" disabled><span class="draw-tool-icon" aria-hidden="true">×</span>모두 삭제</button></div>
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawUndo" disabled><span class="draw-tool-icon" aria-hidden="true">↶</span>이전 돌아가기</button></div>
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawLockAll" aria-pressed="false"><span class="draw-tool-icon" id="drawLockIcon" aria-hidden="true">🔓</span><span>전체 도형 고정</span><span id="drawLockState" class="draw-lock-state">꺼짐</span></button></div>
         <div class="draw-menu-separator" aria-hidden="true"></div>
@@ -491,7 +492,7 @@
     }
 
     function formatKstTime(time) {
-      if (typeof time === 'string') return time;
+      if (typeof time === 'string') return currentTf==='1y'?time.slice(0,4)+'년':time;
       const date = new Date(time * 1000);
       return new Intl.DateTimeFormat('ko-KR', {
         timeZone: 'Asia/Seoul',
@@ -804,6 +805,40 @@
       showTooltipAtTime(param.time, param.point);
     });
 
+    // Annual candles derived from the supplied monthly (or daily) OHLCV.
+    // Date labels use Jan 1, matching the calendar-period convention of monthly data.
+    function aggregateYearly(data){
+      if(!Array.isArray(data))throw new Error('년봉 집계: 원본 데이터 배열 형식 오류');
+      const unique=new Map();
+      for(const row of data){
+        if(!row||typeof row.time!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.time))throw new Error('년봉 집계: 날짜 형식 오류');
+        const values=['open','high','low','close','volume'].map(k=>row[k]);
+        if(!values.every(v=>typeof v==='number'&&Number.isFinite(v))||row.volume<0||row.high<Math.max(row.open,row.close,row.low)||row.low>Math.min(row.open,row.close))throw new Error('년봉 집계: 가격 또는 거래량 형식 오류');
+        unique.set(row.time,row);
+      }
+      const years=new Map();
+      for(const row of [...unique.values()].sort((a,b)=>a.time.localeCompare(b.time))){
+        const year=row.time.slice(0,4),y=years.get(year);
+        if(!y)years.set(year,{time:year+'-01-01',open:row.open,high:row.high,low:row.low,close:row.close,volume:row.volume});
+        else{y.high=Math.max(y.high,row.high);y.low=Math.min(y.low,row.low);y.close=row.close;y.volume+=row.volume;}
+      }
+      return [...years.values()];
+    }
+    async function fetchChartCandles(symbol,tf){
+      async function read(period){
+        const res=await fetch(`./data/${symbol}_${period}.json`,{cache:'no-store'});
+        if(!res.ok)throw new Error(`데이터 파일을 찾을 수 없습니다: ${symbol}_${period}.json`);
+        return res.json();
+      }
+      if(tf!=='1y')return read(tf);
+      try{
+        const annual=aggregateYearly(await read('1M'));
+        if(annual.length)return annual;
+      }catch(e){console.warn('월봉 년봉 집계 실패, 일봉으로 집계합니다.',e);}
+      const annual=aggregateYearly(await read('1d'));
+      if(!annual.length)throw new Error('년봉을 표시할 월봉 또는 일봉 데이터가 없습니다.');
+      return annual;
+    }
     let requestId = 0;
     async function loadChartData(symbol, tf) {
       if (!symbol) return;
@@ -814,13 +849,8 @@
         timeScale: { timeVisible: isIntraday },
       });
 
-      const filePath = `./data/${symbol}_${tf}.json`;
       try {
-        const res = await fetch(filePath, {cache: "no-store"});
-        if (!res.ok) {
-          throw new Error(`데이터 파일을 찾을 수 없습니다: ${symbol}_${tf}.json`);
-        }
-        const data = await res.json();
+        const data = await fetchChartCandles(symbol,tf);
         if (id !== requestId) return;
 
         currentData = data;
@@ -1226,7 +1256,7 @@
       const single=t=>t==='vline'||t==='hline';
       const ratios=(value,fallback=defaults.fib.levels)=>{const a=String(value??'').split(/[,;\s]+/).filter(Boolean).map(Number).filter(n=>Number.isFinite(n)&&Math.abs(n)<=1000);return a.length?[...new Set(a)].sort((a,b)=>a-b).slice(0,30).join(','):fallback;};
       const isRect=type=>type==='rect'||type==='longRect';
-      const shapesKey='stock_draw_shapes_v1:', styleKey='stock_draw_style_v1',lockKey='stock_draw_lock_v1';
+      const legacyShapesKey='stock_draw_shapes_v1:',shapesKey='stock_draw_shapes_shared_v2:', styleKey='stock_draw_style_v1',lockKey='stock_draw_lock_v1';
       const get=(key,fallback)=>{try{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};
       const put=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{/* Drawing remains available during this page session. */}};
       const isColor=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
@@ -1251,7 +1281,95 @@
       for(const [edge,label] of Object.entries({nw:'왼쪽 위',n:'위',ne:'오른쪽 위',w:'왼쪽',e:'오른쪽',sw:'왼쪽 아래',s:'아래',se:'오른쪽 아래',a:'시작점',b:'끝점'})){
         const h=document.createElement('button');h.type='button';h.className='draw-resize';h.id='drawResize_'+edge;h.hidden=true;h.setAttribute('aria-label',label+' 크기 조절');h.style.cursor=edge+'-resize';chartContainer.append(h);resizeHandles[edge]=h;
       }
-      const validPoint=p=>p&&((typeof p.time==='number'&&Number.isFinite(p.time))||typeof p.time==='string')&&Number.isFinite(p.offset)&&Number.isFinite(p.price);
+      const frames=['5m','15m','60m','4h','1d','1w','1M','1y'];
+      const frameSeconds={'5m':300,'15m':900,'60m':3600,'4h':14400,'1d':86400,'1w':604800,'1M':2629800,'1y':31557600};
+      const intraday=tf=>['5m','15m','60m','4h'].includes(tf);
+      function epochOf(time){return typeof time==='number'?time:typeof time==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(time)?Date.parse(time+'T00:00:00+09:00')/1000:NaN;}
+      const validPoint=p=>p&&Number.isFinite(epochOf(p.time))&&Number.isFinite(p.offset)&&Number.isFinite(p.price);
+      let chartEpochs=[],chartTimeIndex=new Map();
+      const sessionShared=new Map();
+      function normalizePoint(p,tf){const sourceTf=frames.includes(p.sourceTf)?p.sourceTf:tf;return {...p,sourceTf,epoch:Number.isFinite(p.epoch)?p.epoch:epochOf(p.time)+p.offset*(frameSeconds[sourceTf]||86400)};}
+      function normalizeShape(s,tf){
+        const a=normalizePoint(s.a,tf),b=normalizePoint(s.b,tf);
+        const out={id:s.id,type:s.type,a,b,style:style(s.type,s.style)};
+        if(s.type==='vline'&&tf&& !s.a.sourceTf){out.a=out.b=normalizePoint({...s.a,offset:0},tf);}
+        if(s.type==='longEllipse'&&s.rot&&[s.rot.c,s.rot.u,s.rot.v].every(validPoint))out.rot=Object.fromEntries(['c','u','v'].map(k=>[k,normalizePoint(s.rot[k],tf)]));
+        if(s.type==='cycle'&&Array.isArray(s.cycleTimes)&&s.cycleTimes.every(Number.isFinite))out.cycleTimes=s.cycleTimes.slice(0,102);
+        return out;
+      }
+      function readShared(symbol){
+        const sharedKey=shapesKey+encodeURIComponent(symbol);
+        const saved=sessionShared.has(sharedKey)?JSON.parse(sessionShared.get(sharedKey)):get(sharedKey,null);
+        const isShape=s=>s&&names[s.type]&&typeof s.id==='string'&&validPoint(s.a)&&validPoint(s.b);
+        if(Array.isArray(saved))return saved.filter(isShape).map(s=>normalizeShape(s,s.a.sourceTf||currentTf));
+        const merged=[],seen=new Set();
+        for(const tf of frames){
+          const legacy=get(legacyShapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(tf),[]);
+          if(!Array.isArray(legacy))continue;
+          for(const s of legacy)if(isShape(s)){
+            // Retain drawings from every old timeframe; identical IDs only deduplicate identical data.
+            const shape=normalizeShape(s,tf),sig=JSON.stringify(shape);
+            if(seen.has(sig))continue;seen.add(sig);
+            if(merged.some(x=>x.id===shape.id))shape.id+=':'+tf+':'+merged.length;
+            merged.push(shape);
+          }
+        }
+        sessionShared.set(sharedKey,JSON.stringify(merged));put(sharedKey,merged);
+        return merged;
+      }
+      function epochAtLogical(l){
+        const n=chartEpochs.length;if(!n||!Number.isFinite(l))return NaN;
+        const i=Math.floor(l),step=frameSeconds[currentTf]||86400;
+        function extrapolate(epoch,delta){
+          if(currentTf!=='1M'&&currentTf!=='1y')return epoch+delta*step;
+          const d=new Date((epoch+32400)*1000),i=Math.floor(delta),factor=currentTf==='1y'?12:1;
+          const at=k=>Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+k*factor,1)/1000-32400;
+          return at(i)+(delta-i)*(at(i+1)-at(i));
+        }
+        if(l<0)return extrapolate(chartEpochs[0],l);
+        if(l>=n-1)return extrapolate(chartEpochs[n-1],l-(n-1));
+        return chartEpochs[i]+(l-i)*(chartEpochs[i+1]-chartEpochs[i]);
+      }
+      function lowerBound(value){let lo=0,hi=chartEpochs.length;while(lo<hi){const mid=(lo+hi)>>>1;if(chartEpochs[mid]<value)lo=mid+1;else hi=mid;}return lo;}
+      function periodEnd(epoch,tf){
+        if(tf==='1M'||tf==='1y'){
+          const d=new Date((epoch+32400)*1000);
+          return (tf==='1M'?Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1):Date.UTC(d.getUTCFullYear()+1,0,1))/1000-32400;
+        }
+        return epoch+(frameSeconds[tf]||86400);
+      }
+      function logicalForEpoch(epoch,snap=false,sourceTf=currentTf){
+        const n=chartEpochs.length;if(!n||!Number.isFinite(epoch))return NaN;
+        const i=lowerBound(epoch),step=frameSeconds[currentTf]||86400;
+        if(i<n&&chartEpochs[i]===epoch)return i;
+        // Calendar-period anchors map to the first actual intraday candle of the date.
+        if(intraday(currentTf)&&!intraday(sourceTf)&&i<n&&((epoch+32400)%86400+86400)%86400===0&&chartEpochs[i]-epoch>=0&&chartEpochs[i]-epoch<86400)return i;
+        if(i===0)return (epoch-chartEpochs[0])/step;
+        if(i===n){
+          if(snap&&epoch<periodEnd(chartEpochs[n-1],currentTf))return n-1;
+          return n-1+(epoch-chartEpochs[n-1])/step;
+        }
+        const prev=chartEpochs[i-1],next=chartEpochs[i];
+        if(snap){
+          if(!intraday(currentTf)&&epoch<periodEnd(prev,currentTf))return i-1;
+          return epoch-prev<=next-epoch?i-1:i;
+        }
+        return i-1+(epoch-prev)/(next-prev);
+      }
+      function logicalForPoint(p,snap=false){
+        const i=chartTimeIndex.get(p.time);
+        if(p.sourceTf===currentTf&&i!==undefined)return snap?Math.round(i+p.offset):i+p.offset;
+        return logicalForEpoch(p.epoch??epochOf(p.time)+p.offset*(frameSeconds[p.sourceTf]||86400),snap,p.sourceTf);
+      }
+      function timeX(l){
+        const base=ts.logicalToCoordinate(0),spacing=barSpacing();
+        return Number.isFinite(l)&&Number.isFinite(base)&&Number.isFinite(spacing)?base+l*spacing:null;
+      }
+      function updateCycleTimes(s){
+        if(s.type!=='cycle')return;
+        const a=logicalForPoint(s.a),b=logicalForPoint(s.b);
+        if(Number.isFinite(a)&&Number.isFinite(b))s.cycleTimes=Array.from({length:102},(_,i)=>epochAtLogical(a+(b-a)*i));
+      }
       const activeShape=()=>locked?undefined:shapes.find(s=>s.id===selectedId);
       const undoHistories=new Map();
       let committedSnapshot='[]';
@@ -1265,7 +1383,7 @@
           undoHistories.delete(key);undoHistories.set(key,h);
           if(undoHistories.size>20)undoHistories.delete(undoHistories.keys().next().value);
         }
-        committedSnapshot=next;put(key,shapes);syncUndo();
+        committedSnapshot=next;sessionShared.set(key,next);put(key,shapes);syncUndo();
       };
       const getPlot=()=>({w:Math.max(0,ts.width()),h:Math.max(0,chart.panes()[0]?.getHeight()||0)});
       function syncControls(){
@@ -1275,7 +1393,7 @@
           el('draw'+id+'Gear').disabled=locked;
         }
         el('drawClearAll').disabled=locked||!key||!shapes.length;syncUndo();
-        el('drawClearAll').title=locked?'전체 고정을 해제한 후 삭제할 수 있습니다.':'현재 종목·시간봉의 도형 모두 삭제';
+        el('drawClearAll').title=locked?'전체 고정을 해제한 후 삭제할 수 있습니다.':'현재 종목의 모든 시간봉에서 공유 도형 모두 삭제';
         el('drawLockAll').setAttribute('aria-pressed',String(locked));
         el('drawLockIcon').textContent=locked?'🔒':'🔓';
         el('drawLockState').textContent=locked?'켜짐':'꺼짐';
@@ -1321,33 +1439,26 @@
       }
       function gestureVPReset(){vpFinish();}
       function clearContext(){
-        cancel();key=null;shapes=[];committedSnapshot='[]';selectedId='';syncControls();
+        cancel();key=null;shapes=[];committedSnapshot='[]';chartEpochs=[];chartTimeIndex=new Map();selectedId='';syncControls();
       }
       function load(symbol,tf){
-        cancel();key=shapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(tf);
-        const raw=get(key,[]);
-        shapes=Array.isArray(raw)?raw.filter(s=>s&&names[s.type]&&typeof s.id==='string'&&validPoint(s.a)&&validPoint(s.b)).slice(0,200).map(s=>({id:s.id,type:s.type,a:s.a,b:s.b,style:style(s.type,s.style),...(s.type==='longEllipse'&&s.rot&&[s.rot.c,s.rot.u,s.rot.v].every(validPoint)?{rot:s.rot}:{})})):[];
-        let adjusted=false;
-        for(const shape of shapes)if(shape.type==='vline'){
-          const i=currentData.findIndex(c=>c.time===shape.a.time);
-          if(i>=0){
-            const j=Math.max(0,Math.min(currentData.length-1,Math.round(i+shape.a.offset)));
-            const a={...shape.a,time:currentData[j].time,offset:0};
-            if(shape.a.time!==a.time||shape.a.offset!==0||shape.b.time!==a.time||shape.b.offset!==0){shape.a={...a};shape.b={...a};adjusted=true;}
-          }
-        }
-        committedSnapshot=JSON.stringify(shapes);if(adjusted)save(false);
+        cancel();key=shapesKey+encodeURIComponent(symbol);
+        chartEpochs=currentData.map(c=>epochOf(c.time));chartTimeIndex=new Map(currentData.map((c,i)=>[c.time,i]));
+        shapes=readShared(symbol);
+        // Legacy cycles keep their original bar interval when the source timeframe is available.
+        let migrated=false;
+        for(const shape of shapes)if(shape.type==='cycle'&&!shape.cycleTimes&&shape.a.sourceTf===tf&&shape.b.sourceTf===tf){updateCycleTimes(shape);migrated=true;}
+        committedSnapshot=JSON.stringify(shapes);if(migrated)save(false);
         selectedId='';syncControls();
       }
       function barSpacing(){
         const a=ts.logicalToCoordinate(0),b=ts.logicalToCoordinate(1);
         return a!==null&&b!==null&&Number.isFinite(b-a)&&b>a?b-a:ts.options().barSpacing;
       }
-      function screenPoint(p){
-        const x=ts.timeToCoordinate(p.time),y=candleSeries.priceToCoordinate(p.price);
-        const spacing=barSpacing();
-        if(x===null||y===null||!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(spacing))return null;
-        return {x:x+p.offset*spacing,y};
+      function screenPoint(p,snap=false){
+        const x=timeX(logicalForPoint(p,snap)),y=candleSeries.priceToCoordinate(p.price);
+        if(!Number.isFinite(x)||!Number.isFinite(y))return null;
+        return {x,y};
       }
       function anchor(e){
         if(!currentData.length)return null;
@@ -1363,7 +1474,7 @@
         const i=Math.max(0,Math.min(currentData.length-1,Math.round(logical)));
         const time=currentData[i].time,base=ts.timeToCoordinate(time);
         if(base===null||!Number.isFinite(base))return null;
-        return {time,offset:(x-base)/spacing,price};
+        return {time,offset:(x-base)/spacing,price,sourceTf:currentTf,epoch:epochAtLogical(logical)};
       }
       function nearestCandle(x){
         const l=ts.coordinateToLogical(x);if(!Number.isFinite(l)||!currentData.length)return null;
@@ -1384,7 +1495,7 @@
         const p=anchorAt(x,y);if(!p)return null;
         if(type==='vline'||type==='cycle'||(type==='trend'&&o?.snap!=='none')){
           const q=nearestCandle(x);if(!q)return p;
-          p.time=q.bar.time;p.offset=0;
+          p.time=q.bar.time;p.offset=0;p.epoch=epochOf(q.bar.time);
           if(type==='trend'){
             const hit=closestCandlePrice(q.bar,y,o?.snap==='nearest'?['open','high','low','close']:[o?.snap]);
             if(hit)p.price=hit.price;
@@ -1418,7 +1529,7 @@
       }
       function complete(a,b){
         if(locked||!mode)return;
-        if(shapes.length>=200){cancel();alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
+        if(shapes.length>=1600){cancel();alert('현재 종목에 최대 1600개의 공유 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
         const shape={id,type:mode,a,b,style:{...styles[mode]}};
         if(isLine(mode)){
@@ -1434,7 +1545,7 @@
           shape.b=elongatedEnd(a,b);
           const d=distance(a,shape.b);if(d.w<3||d.h<3){hint.textContent='가로·세로 영역이 있도록 끝점을 다시 선택하세요';return;}
         }
-        shapes.push(shape);selectedId=id;save();cancel();syncControls();
+        if(shape.type==='cycle')updateCycleTimes(shape);shapes.push(shape);selectedId=id;save();cancel();syncControls();
       }
       function ellipseGeometry(s){
         if(!s||isRect(s.type)||isLine(s.type))return null;
@@ -1468,7 +1579,9 @@
         return [at(lo),at(hi)];
       }
       function lineGeometry(s,w,h){
-        const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
+        let a=screenPoint(s.a,s.type==='vline'),b=screenPoint(s.b,s.type==='vline');
+        if(s.type==='hline'){const y=candleSeries.priceToCoordinate(s.a.price);if(!Number.isFinite(y))return null;a=b={x:w/2,y};}
+        if(!a||!b)return null;
         const list=[],add=(x,y,X,Y,label='')=>{if([x,y,X,Y].every(Number.isFinite))list.push({x,y,X,Y,label});};
         switch(s.type){
           case 'vline':add(a.x,0,a.x,h);break;
@@ -1479,8 +1592,15 @@
             break;
           }
           case 'cycle':{
-            const step=b.x-a.x;if(Math.abs(step)<.01)break;
-            for(let i=0;i<=s.style.repeats+1;i++){const x=a.x+i*step;add(x,0,x,h,i===1?Math.round(Math.abs(step/barSpacing()))+'봉':'');}
+            const step=b.x-a.x,source=s.a.sourceTf,elapsed=s.b.epoch-s.a.epoch;
+            if(!Number.isFinite(elapsed)||Math.abs(elapsed)<.01)break;
+            for(let i=0;i<=s.style.repeats+1;i++){
+              // Preserve the original repeated dates across chart intervals, rather than recalculate a new cycle on each timeframe.
+              const when=s.cycleTimes?.[i]??s.a.epoch+elapsed*i;
+              const same=source===currentTf&&s.b.sourceTf===currentTf&&!s.cycleTimes;
+              const x=same?a.x+i*step:timeX(logicalForEpoch(when,true,source));
+              if(Number.isFinite(x))add(x,0,x,h,i===1&&Math.abs(step)>=barSpacing()*.5?Math.round(Math.abs(step/barSpacing()))+'봉':'');
+            }
             break;
           }
           case 'fib':{
@@ -1667,7 +1787,7 @@
         e.preventDefault();e.stopPropagation();chartTap=null;hideTooltip();
         const g=ellipseGeometry(s),cr=chartContainer.getBoundingClientRect();
         const angle=g?Math.atan2(e.clientY-cr.top-g.c.y,e.clientX-cr.left-g.c.x):0;
-        editDrag={id:e.pointerId,shapeId:s.id,edge,r,x:e.clientX,y:e.clientY,a:{...s.a},b:{...s.b},rot:s.rot?JSON.parse(JSON.stringify(s.rot)):null,geometry:g,angle,control};
+        editDrag={id:e.pointerId,shapeId:s.id,edge,r,x:e.clientX,y:e.clientY,a:{...s.a},b:{...s.b},cycleTimes:s.cycleTimes?.slice(),rot:s.rot?JSON.parse(JSON.stringify(s.rot)):null,geometry:g,angle,control};
         control.setPointerCapture(e.pointerId);
       }
       function resizeEdit(e){
@@ -1675,8 +1795,14 @@
         e.preventDefault();e.stopPropagation();
         const g=editDrag,s=shapes.find(x=>x.id===g.shapeId);if(!s)return;
         const dx=e.clientX-g.x,dy=e.clientY-g.y,{w,h}=getPlot(),r={...g.r};
+        // A click or a drag returned to its origin must not re-anchor a shared drawing.
+        if(Math.abs(dx)+Math.abs(dy)<.01){
+          s.a={...g.a};s.b={...g.b};if(g.rot)s.rot=JSON.parse(JSON.stringify(g.rot));else delete s.rot;
+          if(g.cycleTimes)s.cycleTimes=g.cycleTimes.slice();else delete s.cycleTimes;
+          previous='';schedule();return;
+        }
         if(isLine(s.type)){
-          const p=screenPoint(g.a),q=screenPoint(g.b);if(!p||!q)return;
+          const p=s.type==='hline'?{x:w/2,y:candleSeries.priceToCoordinate(g.a.price)}:screenPoint(g.a,s.type==='vline'),q=s.type==='hline'?p:screenPoint(g.b,s.type==='vline');if(!p||!q||!Number.isFinite(p.y))return;
           let a,b;
           if(g.edge==='move'){
             if(s.type==='vline'){
@@ -1697,7 +1823,7 @@
             const next=toolAnchor(Math.max(0,Math.min(w-1,old.x+dx)),Math.max(0,Math.min(h-1,old.y+dy)),s.type,s.style);
             a=first?next:g.a;b=first?g.b:next;
           }
-          if(a&&b&&(s.type!=='cycle'||distance(a,b).w>=barSpacing()*.5)&&(s.type!=='fib'||a.price!==b.price)&&(s.type!=='trend'||Math.hypot(distance(a,b).w,distance(a,b).h)>.1)){s.a=a;s.b=b;previous='';schedule();}
+          if(a&&b&&(s.type!=='cycle'||distance(a,b).w>=barSpacing()*.5)&&(s.type!=='fib'||a.price!==b.price)&&(s.type!=='trend'||Math.hypot(distance(a,b).w,distance(a,b).h)>.1)){s.a=a;s.b=b;if(s.type==='cycle')updateCycleTimes(s);previous='';schedule();}
           return;
         }
         if(g.edge==='rotate'&&g.geometry&&s.type==='longEllipse'){
@@ -1729,7 +1855,7 @@
       function finishEdit(commit){
         const g=editDrag;if(!g)return;editDrag=null;
         const s=shapes.find(x=>x.id===g.shapeId);
-        if(s){if(commit)save();else{s.a=g.a;s.b=g.b;if(g.rot)s.rot=g.rot;else delete s.rot;}}
+        if(s){if(commit)save();else{s.a=g.a;s.b=g.b;if(g.cycleTimes)s.cycleTimes=g.cycleTimes;else delete s.cycleTimes;if(g.rot)s.rot=g.rot;else delete s.rot;}}
         try{if(g.control.hasPointerCapture?.(g.id))g.control.releasePointerCapture(g.id);}catch{}
         previous='';schedule();
       }
@@ -1745,7 +1871,7 @@
       function copySelection(){
         const source=activeShape();
         if(locked||!source||!key||mode||editDrag)return;
-        if(shapes.length>=200){alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
+        if(shapes.length>=1600){alert('현재 종목에 최대 1600개의 공유 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const r=bounds(source),{w,h}=getPlot();if(!r||w<2||h<2)return;
         // Offset the copy from the original, choosing an inward direction near the plot edges.
         const shift=(lo,hi,span)=>{
@@ -1765,20 +1891,21 @@
         }
         const dup={id:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),type:source.type,style:{...source.style}};
         if(source.type==='vline'){
-          const a=screenPoint(source.a);if(!a)return;
+          const a=screenPoint(source.a,true);if(!a)return;
+          const same=p=>!p||Math.abs(timeX(logicalForPoint(p,true))-a.x)<barSpacing()*.5;
           let target=toolAnchor(a.x+dx,a.y,'vline',source.style);
-          if(target?.time===source.a.time)target=toolAnchor(a.x-dx,a.y,'vline',source.style);
-          if(!target||target.time===source.a.time)return;
+          if(same(target))target=toolAnchor(a.x-dx,a.y,'vline',source.style);
+          if(same(target))return;
           dup.a={...target};dup.b={...target};
         }else if(source.rot){
           const g=ellipseGeometry(source);if(!g)return;
           if(!setEllipseGeometry(dup,{c:{x:g.c.x+dx,y:g.c.y+dy},u:g.u,v:g.v}))return;
         }else{
-          const a=screenPoint(source.a),b=screenPoint(source.b);if(!a||!b)return;
+          const a=source.type==='hline'?{x:w/2,y:candleSeries.priceToCoordinate(source.a.price)}:screenPoint(source.a),b=source.type==='hline'?a:screenPoint(source.b);if(!a||!b||!Number.isFinite(a.y))return;
           dup.a=anchorAt(a.x+dx,a.y+dy);dup.b=anchorAt(b.x+dx,b.y+dy);
           if(!dup.a||!dup.b)return;
         }
-        shapes.push(dup);selectedId=dup.id;save();syncControls();hideTooltip();
+        if(dup.type==='cycle')updateCycleTimes(dup);shapes.push(dup);selectedId=dup.id;save();syncControls();hideTooltip();
       }
       copyButton.onclick=copySelection;
       styleButton.onclick=()=>{const s=activeShape();if(s)openOptions(s.type,s);};
