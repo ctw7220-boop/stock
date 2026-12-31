@@ -207,6 +207,14 @@
 #drawMenu .ind-row{min-height:34px}
 #drawMenu .draw-choice{appearance:none;display:flex;gap:10px;align-items:center;justify-content:flex-start;flex:1;text-align:left;background:transparent;color:#e0e5ee;border:0;font-size:14px;padding:8px;cursor:pointer;border-radius:5px;min-height:36px}
 #drawMenu .draw-choice:hover{background:#363c4e}
+.draw-tool-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;font-size:22px;line-height:1;color:#9bbbed}
+#drawDialog [hidden]{display:none!important}
+#drawMoveSurface{overflow:hidden}
+.draw-line-hit{position:absolute;transform-origin:0 50%;pointer-events:auto;touch-action:none;cursor:grab}
+.ind-pane-dismiss{position:absolute;z-index:27;display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:calc(100% - 12px);pointer-events:none}
+.ind-pane-dismiss button{background:#20242fe8;color:#dce9ff;border:1px solid #454b5b;border-radius:5px;padding:3px 6px;min-height:26px;font-size:12px;cursor:pointer;pointer-events:auto;touch-action:manipulation}
+.ind-pane-dismiss button:hover{background:#363c4e}
+@media(max-width:900px) and (pointer:coarse),(max-width:700px){.ind-pane-dismiss button{min-height:32px;font-size:13px;padding:4px 7px}}
 .draw-icon{display:inline-block;width:20px;height:14px;border:2px solid currentColor;box-sizing:border-box}
 .draw-icon.ellipse{border-radius:50%}
 .draw-icon.long{width:26px;height:9px}
@@ -338,6 +346,11 @@
         <div class="ind-row"><button type="button" class="draw-choice" id="drawEllipse"><span class="draw-icon ellipse"></span>타원</button><button type="button" class="ind-gear" id="drawEllipseGear" aria-label="타원 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongRect"><span class="draw-icon rect long"></span>긴 사각형</button><button type="button" class="ind-gear" id="drawLongRectGear" aria-label="긴 사각형 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongEllipse"><span class="draw-icon ellipse long"></span>긴 타원</button><button type="button" class="ind-gear" id="drawLongEllipseGear" aria-label="긴 타원 기본 설정">⚙</button></div>
+        <div class="ind-row"><button type="button" class="draw-choice" id="drawVLine"><span class="draw-tool-icon" aria-hidden="true">│</span>수직선</button><button type="button" class="ind-gear" id="drawVLineGear" aria-label="수직선 기본 설정">⚙</button></div>
+        <div class="ind-row"><button type="button" class="draw-choice" id="drawHLine"><span class="draw-tool-icon" aria-hidden="true">─</span>수평선</button><button type="button" class="ind-gear" id="drawHLineGear" aria-label="수평선 기본 설정">⚙</button></div>
+        <div class="ind-row"><button type="button" class="draw-choice" id="drawTrend"><span class="draw-tool-icon" aria-hidden="true">╱</span>추세선</button><button type="button" class="ind-gear" id="drawTrendGear" aria-label="추세선 기본 설정">⚙</button></div>
+        <div class="ind-row"><button type="button" class="draw-choice" id="drawCycle"><span class="draw-tool-icon" aria-hidden="true">┆</span>사이클 구간</button><button type="button" class="ind-gear" id="drawCycleGear" aria-label="사이클 구간 기본 설정">⚙</button></div>
+        <div class="ind-row"><button type="button" class="draw-choice" id="drawFib"><span class="draw-tool-icon" aria-hidden="true">≡</span>피보나치 조정대</button><button type="button" class="ind-gear" id="drawFibGear" aria-label="피보나치 조정대 기본 설정">⚙</button></div>
       </div>
     </div>
   </div>
@@ -357,6 +370,11 @@
       <label class="ind-row">배경 채우기 <input type="checkbox" name="fill" checked></label>
       <label class="ind-row">배경 색상 <input type="color" name="fillColor" value="#f5c542"></label>
       <label class="ind-row">배경 불투명도 <span class="draw-range"><input type="range" name="opacity" min="0" max="100" value="15"><output id="drawOpacityValue">15%</output></span></label>
+      <label class="ind-row" id="drawSnapRow">봉 가격 맞춤 <select name="snap"><option value="nearest">가장 가까운 시가·고가·저가·종가</option><option value="high">고가</option><option value="low">저가</option><option value="close">종가</option><option value="open">시가</option><option value="none">사용 안 함</option></select></label>
+      <label class="ind-row" id="drawCycleRow">추가 반복 횟수 <input type="number" name="repeats" min="0" max="100" step="1" value="5"></label>
+      <label class="ind-row" id="drawLevelsRow">피보나치 비율 (%) <input type="text" name="levels" value="0,23.6,38.2,50,61.8,78.6,100" placeholder="0, 38.2, 61.8, 100"></label>
+      <label class="ind-row" id="drawExtendRow">오른쪽 연장 <input type="checkbox" name="extend" checked></label>
+      <label class="ind-row" id="drawPricesRow">가격 표시 <input type="checkbox" name="prices" checked></label>
       <div class="dialog-foot"><button type="button" id="drawOptionReset">기본값</button><button type="submit">완료</button></div>
     </form>
   </dialog>
@@ -484,16 +502,7 @@
     const bbMidSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.45), lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false });
     const bbLowerSeries = chart.addSeries(LightweightCharts.LineSeries, { color: hexToRgba(indColors.bb, 0.8), lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
 
-    const volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries, {
-      priceFormat: { type: 'volume' },
-      priceScaleId: 'vol',
-      priceLineVisible: false,
-      lastValueVisible: false,
-    });
-    volumeSeries.priceScale().applyOptions({
-      scaleMargins: { top: 0.82, bottom: 0 },
-    });
-
+    let volumeSeries=null;
     const rsiSeries = chart.addSeries(LightweightCharts.LineSeries, {
       color: indColors.rsi,
       lineWidth: 1.5,
@@ -621,8 +630,12 @@
       const hasRsi = activeIndicators.has('rsi');
       const hasVol = activeIndicators.has('vol');
 
-      candleSeries.priceScale().applyOptions({scaleMargins:{top:.06,bottom:hasVol?.22:.08}});
-      volumeSeries.priceScale().applyOptions({scaleMargins:{top:.82,bottom:0}});
+      candleSeries.priceScale().applyOptions({scaleMargins:{top:.06,bottom:.08}});
+      if(hasVol&&!volumeSeries){
+        volumeSeries=chart.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false},chart.panes().length);
+        volumeSeries.priceScale().applyOptions({scaleMargins:{top:.12,bottom:0}});
+      }else if(!hasVol&&volumeSeries){chart.removeSeries(volumeSeries);volumeSeries=null;}
+      if(volumeSeries&&!mobileLayout.matches){const p=chart.panes().find(p=>p.getSeries().includes(volumeSeries));p?.setHeight?.(Math.min(100,Math.max(40,chartContainer.clientHeight*.18)));}
       updateOscillators();
       const ma5Data = activeIndicators.has('ma5') ? calcSMA(currentData, cfg("ma5").period) : [];
       const ma20Data = activeIndicators.has('ma20') ? calcSMA(currentData, cfg("ma20").period) : [];
@@ -659,9 +672,8 @@
             color: hexToRgba(d.close >= d.open ? cfg("vol").up : cfg("vol").down, cfg("vol").alpha/100),
           }))
         );
-      } else {
-        volumeSeries.setData([]);
       }
+      scheduleIndicatorDismiss();
 
       const rsiData = hasRsi ? calcRSI(currentData, cfg("rsi").period) : [];
       rsiSeries.setData([]);
@@ -1016,7 +1028,7 @@
     const defaults = Object.fromEntries(Object.entries({ma5:5,ma20:20,ma50:50,ma200:200,ma400:400,ma800:800,vwma100:100,bb:20,rsi:14}).map(([k,period])=>[k,{period,width:1,style:0,...(k==='bb'?{mult:2}:k==='rsi'?{high:70,low:30}:{})}]));
     const oscBase={signal:9,signalMethod:0,mainOn:1,signalOn:1,histOn:0,zeroOn:1,mainColor:'#a879e6',signalColor:'#e5ae35',signalWidth:1,signalStyle:0,histUp:'#ef5350',histDown:'#26a69a',height:110,width:1,style:0};
     Object.assign(defaults.rsi,oscBase,{zeroOn:0,midOn:1,highOn:1,lowOn:1});defaults.macd={...oscBase,short:12,long:26,method:1,histOn:1,mainColor:'#4285d4'};defaults.mao={...oscBase,short:5,long:20,signal:10,method:0,mainColor:'#35b99a'};
-    defaults.vol={up:'#ef5350',down:'#26a69a',alpha:45};
+    defaults.vol={up:'#ef5350',down:'#26a69a',alpha:45,height:90};
     let custom={};try{custom=JSON.parse(localStorage.getItem('stock_indicator_options')||'{}')||{}}catch(e){}
     const cfg=k=>({...defaults[k],...custom[k]});
     const seriesByKey={ma5:[ma5Series],ma20:[ma20Series],ma50:[ma50Series],ma200:[ma200Series],ma400:[ma400Series],ma800:[ma800Series],vwma100:[vwma100Series],bb:[bbUpperSeries,bbMidSeries,bbLowerSeries],rsi:[rsiSeries]};
@@ -1044,8 +1056,32 @@
     document.getElementById('settingReset').onclick=()=>{if(selected==='cp'||selected==='vp'){for(const [id,v] of Object.entries(selected==='cp'?cpDefaults:vpDefaults)){const el=vpGet(id);if(el.type==='checkbox')el.checked=v;else el.value=v;el.dispatchEvent(new Event('input'));}}else{delete custom[selected];const color=Array.from(indColorInputs).find(x=>x.dataset.ind===selected);if(color){color.value=defaultColors[selected];color.dispatchEvent(new Event('input'));}save();}restoreColor();renderSettings();};
     indCheckboxes.forEach(cb=>cb.addEventListener('change',applyStyles));applyStyles();
     const osc={};
+    const dismissGroups=new Map();let dismissFrame=0;
+    function scheduleIndicatorDismiss(){if(dismissFrame)return;dismissFrame=requestAnimationFrame(()=>{dismissFrame=0;layoutIndicatorDismiss();});}
+    function layoutIndicatorDismiss(){
+      const panes=chart.panes(),container=chartContainer.getBoundingClientRect(),plotW=chart.timeScale().width();
+      let top=0;const used=new Set();
+      for(let i=0;i<panes.length;i++){
+        const pane=panes[i],h=pane.getHeight(),dom=pane.getHTMLElement?.();
+        const paneRect=dom?.getBoundingClientRect?.(),y=paneRect?paneRect.top-container.top:top;
+        const keys=i===0?[...activeIndicators].filter(k=>!['vol','rsi','macd','mao'].includes(k)):
+          ['vol','rsi','macd','mao'].filter(k=>{const ser=k==='vol'?volumeSeries:osc[k]?.main;return ser&&pane.getSeries().includes(ser);});
+        top+=h+1;if(!keys.length||h<15)continue;
+        const groupKey=i===0?'main':keys[0];used.add(groupKey);
+        let group=dismissGroups.get(groupKey);if(!group){group=document.createElement('div');group.className='ind-pane-dismiss';dismissGroups.set(groupKey,group);chartContainer.append(group);}
+        const signature=keys.map(k=>k+':'+labelFor(k)).join('|');
+        if(group.dataset.keys!==signature){group.dataset.keys=signature;group.replaceChildren();
+          for(const k of keys){const b=document.createElement('button');b.type='button';b.textContent=(k==='vol'?'거래량':i>0?k.toUpperCase():labelFor(k))+' ×';b.setAttribute('aria-label',labelFor(k)+' 지표 해제');b.title=labelFor(k)+' 지표 해제';b.onclick=e=>{e.stopPropagation();const cb=[...indCheckboxes].find(c=>c.value===k);if(cb&&cb.checked){cb.checked=false;cb.dispatchEvent(new Event('change',{bubbles:true}));}};group.append(b);}
+        }
+        group.style.right=Math.max(3,chartContainer.clientWidth-plotW+4)+'px';group.style.top=Math.max(y,y+h-group.offsetHeight-3)+'px';
+      }
+      for(const [key,group] of dismissGroups)if(!used.has(key)){group.remove();dismissGroups.delete(key);}
+    }
+    setInterval(()=>{if(activeIndicators.size)scheduleIndicatorDismiss();},350);
+    const closeObserver=new ResizeObserver(scheduleIndicatorDismiss);closeObserver.observe(chartContainer);
+    chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleIndicatorDismiss);
     let paneFrame=0;
-    function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['rsi','macd','mao'].filter(k=>osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();});}
+    function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();scheduleIndicatorDismiss();});}
 
     function smooth(data,n,ema){n=Math.max(1,Math.floor(n));let sum=0,last;const out=[];for(let i=0;i<data.length;i++){sum+=data[i].value;if(i>=n)sum-=data[i-n].value;if(i<n-1)continue;last=ema&&last!==undefined?last+(data[i].value-last)*2/(n+1):sum/n;out.push({time:data[i].time,value:last});}return out;}
     function updateOscillators(){for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];if(!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig);o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown})));for(const l of o.lines)o.main.removePriceLine(l);o.lines=[];const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.main.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();}
@@ -1067,7 +1103,12 @@
       const ctx=canvas.getContext('2d'), ts=chart.timeScale();
       const defaults={rect:{line:'#f5c542',width:2,dash:'solid',fill:true,fillColor:'#f5c542',opacity:15,lineOpacity:100},ellipse:{line:'#39b9de',width:2,dash:'solid',fill:true,fillColor:'#39b9de',opacity:15,lineOpacity:100}};
       defaults.longRect={...defaults.rect};defaults.longEllipse={...defaults.ellipse};
-      const names={rect:'사각형',ellipse:'타원',longRect:'긴 사각형',longEllipse:'긴 타원'};
+      Object.assign(defaults,{vline:{...defaults.rect,fill:false,line:'#9bbbed'},hline:{...defaults.rect,fill:false,line:'#9bbbed'},trend:{...defaults.rect,fill:false,line:'#f5c542',snap:'nearest'},cycle:{...defaults.rect,fill:false,line:'#a879e6',dash:'dash',repeats:5},fib:{...defaults.rect,line:'#39b9de',fill:false,levels:'0,23.6,38.2,50,61.8,78.6,100',extend:true,prices:true}});
+      const names={rect:'사각형',ellipse:'타원',longRect:'긴 사각형',longEllipse:'긴 타원',vline:'수직선',hline:'수평선',trend:'추세선',cycle:'사이클 구간',fib:'피보나치 조정대'};
+      const ids={rect:'Rect',ellipse:'Ellipse',longRect:'LongRect',longEllipse:'LongEllipse',vline:'VLine',hline:'HLine',trend:'Trend',cycle:'Cycle',fib:'Fib'};
+      const isLine=t=>['vline','hline','trend','cycle','fib'].includes(t);
+      const single=t=>t==='vline'||t==='hline';
+      const ratios=(value,fallback=defaults.fib.levels)=>{const a=String(value??'').split(/[,;\s]+/).filter(Boolean).map(Number).filter(n=>Number.isFinite(n)&&Math.abs(n)<=1000);return a.length?[...new Set(a)].sort((a,b)=>a-b).slice(0,30).join(','):fallback;};
       const isRect=type=>type==='rect'||type==='longRect';
       const shapesKey='stock_draw_shapes_v1:', styleKey='stock_draw_style_v1';
       const get=(key,fallback)=>{try{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};
@@ -1076,7 +1117,10 @@
       const clamp=(n,min,max,fallback)=>Number.isFinite(Number(n))?Math.min(max,Math.max(min,Number(n))):fallback;
       function style(type,v={}){
         const d=defaults[type];v=v&&typeof v==='object'?v:{};
-        return {line:isColor(v.line)?v.line:d.line,width:clamp(v.width,1,6,d.width),dash:['solid','dash','dot'].includes(v.dash)?v.dash:d.dash,fill:typeof v.fill==='boolean'?v.fill:d.fill,fillColor:isColor(v.fillColor)?v.fillColor:d.fillColor,opacity:clamp(v.opacity,0,100,d.opacity),lineOpacity:clamp(v.lineOpacity,0,100,d.lineOpacity)};
+        return {line:isColor(v.line)?v.line:d.line,width:clamp(v.width,1,6,d.width),dash:['solid','dash','dot'].includes(v.dash)?v.dash:d.dash,fill:typeof v.fill==='boolean'?v.fill:d.fill,fillColor:isColor(v.fillColor)?v.fillColor:d.fillColor,opacity:clamp(v.opacity,0,100,d.opacity),lineOpacity:clamp(v.lineOpacity,0,100,d.lineOpacity),
+          ...(type==='trend'?{snap:['nearest','high','low','close','open','none'].includes(v.snap)?v.snap:d.snap}:{}),
+          ...(type==='cycle'?{repeats:Math.round(clamp(v.repeats,0,100,d.repeats))}:{}),
+          ...(type==='fib'?{levels:ratios(v.levels),extend:typeof v.extend==='boolean'?v.extend:d.extend,prices:typeof v.prices==='boolean'?v.prices:d.prices}:{})};
       }
       let savedStyles=get(styleKey,{})||{}, styles=Object.fromEntries(Object.keys(names).map(k=>[k,style(k,savedStyles[k])]));
       let key=null, shapes=[], selectedId='', mode='', first=null, preview=null, gesture=null, raf=0, previous='', editing=null, editDrag=null, chartTap=null, selectionLayoutStamp='';
@@ -1087,7 +1131,7 @@
       const moveSurface=document.createElement('div');moveSurface.id='drawMoveSurface';moveSurface.hidden=true;moveSurface.setAttribute('aria-label','선택 도형 본체 드래그 이동');chartContainer.append(moveSurface);
       const rotateButton=document.createElement('button');rotateButton.id='drawRotate';rotateButton.type='button';rotateButton.textContent='↻';rotateButton.hidden=true;rotateButton.setAttribute('aria-label','긴 타원 회전');rotateButton.title='긴 타원 회전';chartContainer.append(rotateButton);
       const resizeHandles={};
-      for(const [edge,label] of Object.entries({nw:'왼쪽 위',n:'위',ne:'오른쪽 위',w:'왼쪽',e:'오른쪽',sw:'왼쪽 아래',s:'아래',se:'오른쪽 아래'})){
+      for(const [edge,label] of Object.entries({nw:'왼쪽 위',n:'위',ne:'오른쪽 위',w:'왼쪽',e:'오른쪽',sw:'왼쪽 아래',s:'아래',se:'오른쪽 아래',a:'시작점',b:'끝점'})){
         const h=document.createElement('button');h.type='button';h.className='draw-resize';h.id='drawResize_'+edge;h.hidden=true;h.setAttribute('aria-label',label+' 크기 조절');h.style.cursor=edge+'-resize';chartContainer.append(h);resizeHandles[edge]=h;
       }
       const validPoint=p=>p&&((typeof p.time==='number'&&Number.isFinite(p.time))||typeof p.time==='string')&&Number.isFinite(p.offset)&&Number.isFinite(p.price);
@@ -1096,7 +1140,7 @@
       const getPlot=()=>({w:Math.max(0,ts.width()),h:Math.max(0,chart.panes()[0]?.getHeight()||0)});
       function syncControls(){
         if(!activeShape())selectedId='';
-        for(const id of ['drawRect','drawEllipse','drawLongRect','drawLongEllipse'])el(id).disabled=!key||!currentData.length;
+        for(const id of Object.values(ids))el('draw'+id).disabled=!key||!currentData.length;
         previous='';schedule();
       }
       function closeMenu(){menu.classList.remove('open');toggle.setAttribute('aria-expanded','false');toggle.classList.toggle('active',!!mode);}
@@ -1106,7 +1150,7 @@
         toggle.textContent=mode?names[mode]+' ×':'도구 선택 ▾';
         toggle.title=mode?'선택 도구 종료':'도구 선택';
         toggle.setAttribute('aria-label',mode?names[mode]+' 그리기 종료':'도구 선택');
-        hint.textContent=mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
+        hint.textContent=single(mode)?'선 위치를 선택하세요':mode==='cycle'?(first?'두 번째 봉을 선택하세요':'첫 번째 봉을 선택하세요'):mode==='trend'?(first?'끝 봉과 가격을 선택하세요':'시작 봉과 가격을 선택하세요'):mode==='fib'?(first?'끝 가격을 선택하세요':'시작 가격을 선택하세요'):mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
         previous='';schedule();
       }
       function cancel(){if(editDrag)finishEdit(false);mode='';first=preview=gesture=null;chartTap=null;closeMenu();updateMode();}
@@ -1142,7 +1186,7 @@
         const r=chartContainer.getBoundingClientRect(),{w,h}=getPlot();
         if(w<2||h<2)return null;
         const x=Math.max(0,Math.min(w-1,e.clientX-r.left)),y=Math.max(0,Math.min(h-1,e.clientY-r.top));
-        return anchorAt(x,y);
+        return toolAnchor(x,y,mode,styles[mode]);
       }
       function anchorAt(x,y){
         if(!currentData.length||!Number.isFinite(x)||!Number.isFinite(y))return null;
@@ -1152,6 +1196,20 @@
         const time=currentData[i].time,base=ts.timeToCoordinate(time);
         if(base===null||!Number.isFinite(base))return null;
         return {time,offset:(x-base)/spacing,price};
+      }
+      function toolAnchor(x,y,type,o){
+        const p=anchorAt(x,y);if(!p)return null;
+        if(type==='cycle'||(type==='trend'&&o?.snap!=='none')){
+          const l=ts.coordinateToLogical(x);if(!Number.isFinite(l))return p;
+          const i=Math.max(0,Math.min(currentData.length-1,Math.round(l))),bar=currentData[i];
+          p.time=bar.time;p.offset=0;
+          if(type==='trend'){
+            const candidates=(o?.snap==='nearest'?['open','high','low','close']:[o?.snap]).map(k=>bar[k]).filter(Number.isFinite);
+            let best=Infinity;
+            for(const price of candidates){const yy=candleSeries.priceToCoordinate(price);if(Number.isFinite(yy)&&Math.abs(yy-y)<best){best=Math.abs(yy-y);p.price=price;}}
+          }
+        }
+        return p;
       }
       function distance(a,b){const p=screenPoint(a),q=screenPoint(b);return p&&q?{w:Math.abs(p.x-q.x),h:Math.abs(p.y-q.y)}:{w:0,h:0};}
       function elongatedEnd(a,b){
@@ -1174,7 +1232,13 @@
         if(shapes.length>=200){cancel();alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
         const shape={id,type:mode,a,b,style:{...styles[mode]}};
-        if(mode==='longEllipse'){
+        if(isLine(mode)){
+          if(single(mode)){shape.a=shape.b=b;}
+          else{
+            const d=distance(a,b);
+            if((mode==='cycle'&&d.w<barSpacing()*.5)||(mode==='trend'&&Math.hypot(d.w,d.h)<.1)||(mode==='fib'&&Math.abs(a.price-b.price)<1e-12)){hint.textContent='다른 위치를 선택하세요';return;}
+          }
+        }else if(mode==='longEllipse'){
           const g=longEllipseGeometry(a,b);
           if(!g||!setEllipseGeometry(shape,g)){hint.textContent='시작점과 끝점을 조금 더 멀리 선택하세요';return;}
         }else{
@@ -1184,7 +1248,7 @@
         shapes.push(shape);selectedId=id;save();cancel();syncControls();
       }
       function ellipseGeometry(s){
-        if(!s||isRect(s.type))return null;
+        if(!s||isRect(s.type)||isLine(s.type))return null;
         if(s.rot){
           const c=screenPoint(s.rot.c),u=screenPoint(s.rot.u),v=screenPoint(s.rot.v);
           if(c&&u&&v)return {c,u:{x:u.x-c.x,y:u.y-c.y},v:{x:v.x-c.x,y:v.y-c.y}};
@@ -1202,6 +1266,51 @@
       function ellipseOutline(g,count=64){
         return Array.from({length:count},(_,i)=>{const t=i*2*Math.PI/count,c=Math.cos(t),q=Math.sin(t);return {x:g.c.x+g.u.x*c+g.v.x*q,y:g.c.y+g.u.y*c+g.v.y*q};});
       }
+      function lineGeometry(s,w,h){
+        const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
+        const list=[],add=(x,y,X,Y,label='')=>{if([x,y,X,Y].every(Number.isFinite))list.push({x,y,X,Y,label});};
+        switch(s.type){
+          case 'vline':add(a.x,0,a.x,h);break;
+          case 'hline':add(0,a.y,w,a.y);break;
+          case 'trend':add(a.x,a.y,b.x,b.y);break;
+          case 'cycle':{
+            const step=b.x-a.x;if(Math.abs(step)<.01)break;
+            for(let i=0;i<=s.style.repeats+1;i++){const x=a.x+i*step;add(x,0,x,h,i===1?Math.round(Math.abs(step/barSpacing()))+'봉':'');}
+            break;
+          }
+          case 'fib':{
+            const l=Math.min(a.x,b.x),r=s.style.extend?Math.max(w,a.x,b.x):Math.max(a.x,b.x);
+            for(const level of s.style.levels.split(',').map(Number)){
+              const price=s.b.price+(s.a.price-s.b.price)*level/100;
+              const y=candleSeries.priceToCoordinate(price);
+              const label=level+'%'+(s.style.prices?'  '+Number(price.toFixed(2)).toLocaleString('ko-KR'):'');
+              if(Number.isFinite(y))add(l,y,r,y,label);
+            }
+          }
+        }
+        const visible=list.filter(q=>Math.max(q.x,q.X)>=0&&Math.min(q.x,q.X)<=w&&Math.max(q.y,q.Y)>=0&&Math.min(q.y,q.Y)<=h);
+        return {a,b,list:visible};
+      }
+      function lineBounds(g,w,h){
+        if(!g?.list.length)return null;
+        return {l:Math.max(0,Math.min(...g.list.flatMap(q=>[q.x,q.X]))),r:Math.min(w,Math.max(...g.list.flatMap(q=>[q.x,q.X]))),t:Math.max(0,Math.min(...g.list.flatMap(q=>[q.y,q.Y]))),b:Math.min(h,Math.max(...g.list.flatMap(q=>[q.y,q.Y])))};
+      }
+      function drawLines(s,w,h){
+        const o=s.style,g=s.lines;
+        ctx.globalAlpha=o.lineOpacity/100;ctx.strokeStyle=o.line;ctx.lineWidth=o.width;ctx.setLineDash(o.dash==='dash'?[9,6]:o.dash==='dot'?[2,4]:[]);
+        ctx.beginPath();for(const q of g.list){ctx.moveTo(q.x,q.y);ctx.lineTo(q.X,q.Y);}ctx.stroke();
+        ctx.setLineDash([]);ctx.font=(mobileLayout.matches?12:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
+        for(const q of g.list){
+          if(!q.label)continue;
+          if(s.type==='cycle'){if(q.x>=0&&q.x<=w)ctx.fillText(q.label,Math.min(q.x+4,w-45),Math.min(h-3,20));}
+          else{const width=ctx.measureText(q.label).width;const end=Math.min(w-4,q.X-4),x=Math.max(2,end-width);if(q.y>=0&&q.y<=h)ctx.fillText(q.label,x,Math.max(13,q.y-3));}
+        }
+        if(s.id===selectedId){ctx.globalAlpha=.85;ctx.strokeStyle='#d1d4dc';ctx.lineWidth=o.width+2;ctx.setLineDash([2,7]);ctx.beginPath();for(const q of g.list){ctx.moveTo(q.x,q.y);ctx.lineTo(q.X,q.Y);}ctx.stroke();}
+      }
+      function nearSegment(q,x,y,tol){
+        const dx=q.X-q.x,dy=q.Y-q.y,t=Math.max(0,Math.min(1,((x-q.x)*dx+(y-q.y)*dy)/(dx*dx+dy*dy||1)));
+        return Math.hypot(x-q.x-dx*t,y-q.y-dy*t)<=tol;
+      }
       function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
       function paint(){
         raf=0;
@@ -1211,11 +1320,13 @@
         if(mode){surface.style.width=w+'px';surface.style.height=h+'px';}
         const visible=[];
         for(const s of shapes){
-          if(s.rot){const g=ellipseGeometry(s);if(g){const r=ellipseBounds(g);visible.push({id:s.id,type:s.type,a:{x:r.l,y:r.t},b:{x:r.r,y:r.b},g,style:s.style});}}
+          if(isLine(s.type)){const lines=lineGeometry(s,w,h);if(lines?.list.length)visible.push({id:s.id,type:s.type,lines,style:s.style});}
+          else if(s.rot){const g=ellipseGeometry(s);if(g){const r=ellipseBounds(g);visible.push({id:s.id,type:s.type,a:{x:r.l,y:r.t},b:{x:r.r,y:r.b},g,style:s.style});}}
           else{const a=screenPoint(s.a),b=screenPoint(s.b);if(a&&b)visible.push({id:s.id,type:s.type,a,b,style:s.style});}
         }
         if(mode&&first&&preview){
-          if(mode==='longEllipse'){
+          if(isLine(mode)){const lines=lineGeometry({type:mode,a:first,b:preview,style:styles[mode]},w,h);if(lines?.list.length)visible.push({id:'preview',type:mode,lines,style:styles[mode]});}
+          else if(mode==='longEllipse'){
             const g=longEllipseGeometry(first,preview);
             if(g){const r=ellipseBounds(g);visible.push({id:'preview',type:mode,a:{x:r.l,y:r.t},b:{x:r.r,y:r.b},g,style:styles[mode]});}
           }else{const a=screenPoint(first),b=screenPoint(elongatedEnd(first,preview));if(a&&b)visible.push({id:'preview',type:mode,a,b,style:styles[mode]});}
@@ -1224,6 +1335,7 @@
         if(stamp!==previous&&ctx){
           previous=stamp;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
           for(const s of visible){
+            if(s.lines){drawLines(s,w,h);continue;}
             const x=Math.min(s.a.x,s.b.x),y=Math.min(s.a.y,s.b.y),rw=Math.abs(s.a.x-s.b.x),rh=Math.abs(s.a.y-s.b.y),o=s.style;
             if(x>w||y>h||x+rw<0||y+rh<0||rw<.1||rh<.1)continue;
             ctx.beginPath();if(isRect(s.type))ctx.rect(x,y,rw,rh);
@@ -1243,22 +1355,30 @@
         if((shapes.length||mode)&&!document.hidden)schedule();
       }
       function bounds(s){
-        if(!s)return null;if(s.rot){const g=ellipseGeometry(s);return g?ellipseBounds(g):null;}const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
+        if(!s)return null;if(isLine(s.type)){const {w,h}=getPlot();return lineBounds(lineGeometry(s,w,h),w,h);}if(s.rot){const g=ellipseGeometry(s);return g?ellipseBounds(g):null;}const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
         return {l:Math.min(a.x,b.x),r:Math.max(a.x,b.x),t:Math.min(a.y,b.y),b:Math.max(a.y,b.y)};
       }
       function positionSelection(w,h){
         const shape=activeShape(),r=mode||vpPhase||adjust>=0?null:bounds(shape);
         const on=!!r&&r.r>=0&&r.l<=w&&r.b>=0&&r.t<=h;
-        const g=on&&!isRect(shape.type)?ellipseGeometry(shape):null;
-        const layoutStamp=JSON.stringify([on,r,g,w,h,mobileLayout.matches,selectedId]);
+        const lines=on&&isLine(shape.type)?lineGeometry(shape,w,h):null;
+        const g=on&&!isRect(shape.type)&&!lines?ellipseGeometry(shape):null;
+        const layoutStamp=JSON.stringify([on,r,g,lines,w,h,mobileLayout.matches,selectedId]);
         if(layoutStamp===selectionLayoutStamp)return;selectionLayoutStamp=layoutStamp;
         selectionBar.hidden=moveSurface.hidden=!on;
         rotateButton.hidden=!on||shape.type!=='longEllipse';
         if(on){
           // The overlay catches pointers only in the actual selected shape, leaving the remaining chart pannable.
           moveSurface.style.width=w+'px';moveSurface.style.height=h+'px';
-          const path=g?ellipseOutline(g):[{x:r.l,y:r.t},{x:r.r,y:r.t},{x:r.r,y:r.b},{x:r.l,y:r.b}];
-          moveSurface.style.clipPath='polygon('+path.map(p=>p.x.toFixed(2)+'px '+p.y.toFixed(2)+'px').join(',')+')';
+          moveSurface.replaceChildren();
+          if(lines){
+            moveSurface.style.pointerEvents='none';moveSurface.style.clipPath='none';
+            for(const q of lines.list){const strip=document.createElement('div');strip.className='draw-line-hit';const pad=mobileLayout.matches?12:7,angle=Math.atan2(q.Y-q.y,q.X-q.x),cos=Math.cos(angle),sin=Math.sin(angle);Object.assign(strip.style,{left:(q.x-pad*cos)+'px',top:(q.y-pad-pad*sin)+'px',height:(2*pad)+'px',width:(Math.hypot(q.X-q.x,q.Y-q.y)+2*pad)+'px',transform:'rotate('+angle+'rad)'});moveSurface.append(strip);}
+          }else{
+            moveSurface.style.pointerEvents='auto';
+            const path=g?ellipseOutline(g):[{x:r.l,y:r.t},{x:r.r,y:r.t},{x:r.r,y:r.b},{x:r.l,y:r.b}];
+            moveSurface.style.clipPath='polygon('+path.map(p=>p.x.toFixed(2)+'px '+p.y.toFixed(2)+'px').join(',')+')';
+          }
           const gap=mobileLayout.matches?23:18;
           const midX=(r.l+r.r)/2,midY=(r.t+r.b)/2;
           selectionBar.style.maxWidth=Math.max(20,w-8)+'px';
@@ -1288,6 +1408,12 @@
         }
         for(const [edge,handle] of Object.entries(resizeHandles)){
           if(!on){handle.hidden=true;continue;}
+          if(lines){
+            const end=edge==='a'?lines.a:edge==='b'?lines.b:null,p=end&&shape.type==='cycle'?{x:end.x,y:h/2}:end;
+            handle.hidden=single(shape.type)||!p||p.x<0||p.x>w||p.y<0||p.y>h;
+            if(!handle.hidden){handle.style.left=p.x+'px';handle.style.top=p.y+'px';}continue;
+          }
+          if(edge==='a'||edge==='b'){handle.hidden=true;continue;}
           const midX=(r.l+r.r)/2,midY=(r.t+r.b)/2;
           const padx=r.r-r.l<44?12:0,pady=r.b-r.t<44?13:0;
           const x=edge.includes('w')?r.l-padx:edge.includes('e')?r.r+padx:midX;
@@ -1301,7 +1427,8 @@
         // Most recently added shape is visually uppermost. A selected shape may be reselected.
         for(let i=shapes.length-1;i>=0;i--){
           const s=shapes[i],r=bounds(s);if(!r)continue;
-          const tol=mobileLayout.matches?10:6;
+          const tol=mobileLayout.matches?12:7;
+          if(isLine(s.type)){const {w,h}=getPlot(),g=lineGeometry(s,w,h);if(g?.list.some(q=>nearSegment(q,x,y,tol)))return s;continue;}
           if(x<r.l-tol||x>r.r+tol||y<r.t-tol||y>r.b+tol)continue;
           if(isRect(s.type))return s;
           const g=ellipseGeometry(s);if(!g)continue;
@@ -1316,7 +1443,7 @@
       function pickShape(id){if(editDrag)finishEdit(false);selectedId=id||'';syncControls();hideTooltip();}
       // Only taps/clicks select; ordinary panning and pinch remain owned by the chart.
       chartContainer.addEventListener('pointerdown',e=>{
-        if(mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||e.target===rotateButton||e.target===moveSurface||handles.includes(e.target)){chartTap=null;return;}
+        if(mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||e.target?.closest?.('.ind-pane-dismiss')||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||e.target===rotateButton||moveSurface.contains(e.target)||handles.includes(e.target)){chartTap=null;return;}
         chartTap={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
       },true);
       chartContainer.addEventListener('pointermove',e=>{if(chartTap?.id===e.pointerId&&Math.hypot(e.clientX-chartTap.x,e.clientY-chartTap.y)>7)chartTap.moved=true;},true);
@@ -1342,6 +1469,21 @@
         e.preventDefault();e.stopPropagation();
         const g=editDrag,s=shapes.find(x=>x.id===g.shapeId);if(!s)return;
         const dx=e.clientX-g.x,dy=e.clientY-g.y,{w,h}=getPlot(),r={...g.r};
+        if(isLine(s.type)){
+          const p=screenPoint(g.a),q=screenPoint(g.b);if(!p||!q)return;
+          let a,b;
+          if(g.edge==='move'){
+            const mx=s.type==='hline'?0:s.type==='cycle'||s.type==='vline'?Math.round(dx/barSpacing())*barSpacing():dx;
+            const my=s.type==='vline'||s.type==='cycle'?0:dy;
+            a=anchorAt(p.x+mx,p.y+my);b=anchorAt(q.x+mx,q.y+my);
+          }else{
+            const first=g.edge==='a',old=first?p:q;
+            const next=toolAnchor(Math.max(0,Math.min(w-1,old.x+dx)),Math.max(0,Math.min(h-1,old.y+dy)),s.type,s.style);
+            a=first?next:g.a;b=first?g.b:next;
+          }
+          if(a&&b&&(s.type!=='cycle'||distance(a,b).w>=barSpacing()*.5)&&(s.type!=='fib'||a.price!==b.price)){s.a=a;s.b=b;previous='';schedule();}
+          return;
+        }
         if(g.edge==='rotate'&&g.geometry&&s.type==='longEllipse'){
           const cr=chartContainer.getBoundingClientRect(),p=g.geometry;
           const angle=Math.atan2(e.clientY-cr.top-p.c.y,e.clientX-cr.left-p.c.x)-g.angle,cos=Math.cos(angle),sin=Math.sin(angle);
@@ -1394,7 +1536,9 @@
           const d=hi+24<=span?24:lo-24>=0?-24:(lo+hi)/2<span/2?24:-24;
           return Math.max(6-hi,Math.min(span-6-lo,d));
         };
-        const dx=shift(r.l,r.r,w),dy=shift(r.t,r.b,h);
+        let dx=shift(r.l,r.r,w),dy=shift(r.t,r.b,h);
+        if(source.type==='vline'||source.type==='cycle'){dx=Math.round(dx/barSpacing())*barSpacing()||barSpacing();dy=0;}
+        if(source.type==='hline')dx=0;
         const dup={id:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),type:source.type,style:{...source.style}};
         if(source.rot){
           const g=ellipseGeometry(source);if(!g)return;
@@ -1426,17 +1570,24 @@
       surface.addEventListener('pointerup',e=>{
         if(!gesture||gesture.id!==e.pointerId)return;
         e.preventDefault();const g=gesture;gesture=null;const p=anchor(e)||g.start;
-        if(g.second||g.moved){preview=p;complete(first,p);}else{preview=first;updateMode();}
+        if(single(mode)||g.second||g.moved){preview=p;complete(first,p);}else{preview=first;updateMode();}
       });
       surface.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId){if(!gesture.second)first=null;gesture=null;preview=first;updateMode();}});
+      function showDrawingOptions(type){
+        for(const [id,show] of Object.entries({drawSnapRow:type==='trend',drawCycleRow:type==='cycle',drawLevelsRow:type==='fib',drawExtendRow:type==='fib',drawPricesRow:type==='fib'})){const row=el(id);row.hidden=!show;const input=row.querySelector?.('input,select');if(input)input.disabled=!show;}
+        for(const k of ['fill','fillColor','opacity']){const row=form.elements[k].closest?.('.ind-row');if(row)row.hidden=isLine(type);}
+      }
       function openOptions(type,shape=null){
         if(!names[type])return;editing={type,id:shape?.id||null};
-        const o=shape?shape.style:styles[type];el('drawDialogTitle').textContent=names[type]+(shape?' 도형 설정':' 기본 설정');
+        showDrawingOptions(type);const o=shape?shape.style:styles[type];el('drawDialogTitle').textContent=names[type]+(shape?' 도형 설정':' 기본 설정');
         for(const [k,v] of Object.entries(o)){const input=form.elements.namedItem(k);if(input.type==='checkbox')input.checked=v;else input.value=v;}
         el('drawOpacityValue').textContent=o.opacity+'%';el('drawLineOpacityValue').textContent=o.lineOpacity+'%';
         closeMenu();dialog.showModal();
       }
-      function readStyle(){return style(editing.type,{line:form.elements.line.value,width:Number(form.elements.width.value),dash:form.elements.dash.value,fill:form.elements.fill.checked,fillColor:form.elements.fillColor.value,opacity:Number(form.elements.opacity.value),lineOpacity:Number(form.elements.lineOpacity.value)});}
+      function readStyle(){return style(editing.type,{line:form.elements.line.value,width:Number(form.elements.width.value),dash:form.elements.dash.value,fill:form.elements.fill.checked,fillColor:form.elements.fillColor.value,opacity:Number(form.elements.opacity.value),lineOpacity:Number(form.elements.lineOpacity.value),
+        ...(editing.type==='trend'?{snap:form.elements.snap.value}:{}),
+        ...(editing.type==='cycle'?{repeats:Number(form.elements.repeats.value)}:{}),
+        ...(editing.type==='fib'?{levels:form.elements.levels.value,extend:form.elements.extend.checked,prices:form.elements.prices.checked}:{})});}
       form.addEventListener('submit',e=>{
         e.preventDefault();if(!editing)return;
         const o=readStyle();
@@ -1451,10 +1602,7 @@
       toggle.addEventListener('click',e=>{e.stopPropagation();if(mode){cancel();return;}const open=menu.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));if(open){indMenu.classList.remove('open');indToggleBtn.classList.remove('active');menu.style.top=mobileLayout.matches?(Math.round(document.querySelector('.toolbar').getBoundingClientRect().bottom)+4)+'px':'';}toggle.classList.toggle('active',open||!!mode);});
       document.addEventListener('click',e=>{if(!wrapper.contains(e.target)){closeMenu();toggle.classList.toggle('active',!!mode);}});
       indToggleBtn.addEventListener('click',()=>{closeMenu();toggle.classList.toggle('active',!!mode);});
-      el('drawRect').onclick=()=>setMode('rect');el('drawEllipse').onclick=()=>setMode('ellipse');
-      el('drawLongRect').onclick=()=>setMode('longRect');el('drawLongEllipse').onclick=()=>setMode('longEllipse');
-      el('drawRectGear').onclick=()=>openOptions('rect');el('drawEllipseGear').onclick=()=>openOptions('ellipse');
-      el('drawLongRectGear').onclick=()=>openOptions('longRect');el('drawLongEllipseGear').onclick=()=>openOptions('longEllipse');
+      for(const [type,id] of Object.entries(ids)){el('draw'+id).onclick=()=>setMode(type);el('draw'+id+'Gear').onclick=()=>openOptions(type);}
       document.addEventListener('keydown',e=>{
         if(dialog.open||document.getElementById('indicatorDialog').open||e.target?.matches?.('input,textarea,select,[contenteditable]'))return;
         if(e.key==='Escape'){if(editDrag)finishEdit(false);else if(mode)cancel();else if(selectedId)pickShape('');}
