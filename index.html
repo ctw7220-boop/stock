@@ -301,7 +301,7 @@
 /* Theme selector remains outside the horizontally scrolling indicator list. */
 #themeSelect{flex:0 0 auto;width:auto;max-width:none;font-size:13px;padding:6px 3px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;min-height:30px}
 #themeSelect:focus-visible{outline:2px solid #2962ff;outline-offset:2px}
-#symbolStatus{color:var(--status)!important}
+
 .tt-header,select{color:var(--strong)}
 :root[data-theme="light"] .ind-gear:hover,
 :root[data-theme="light"] #indicatorDialog button,
@@ -503,7 +503,7 @@
 #symbolTopRow{display:flex;flex:1 1 100%;min-width:0;align-items:center;gap:7px}
 #symbolSelect[hidden]{display:none!important}
 #symbolPickerButton{max-width:68%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;padding:7px 10px;min-height:36px;color:var(--strong);font-size:14px}
-#symbolStatus{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 #mainSettingsButton{margin-left:auto;flex:0 0 auto;min-width:38px;min-height:36px;font-size:21px;line-height:1;padding:4px 9px;color:var(--strong)}
 #symbolPicker,#mainSettings{border:1px solid var(--border);border-radius:12px;background:var(--panel);color:var(--text);box-sizing:border-box;padding:16px;width:min(460px,calc(100vw - 24px));max-width:none}
 #symbolPicker{height:min(76dvh,650px);max-height:76dvh;overflow:hidden}
@@ -536,7 +536,7 @@
 @media(max-width:700px),(max-width:900px) and (pointer:coarse){
  #symbolPickerButton,#mainSettingsButton{min-height:40px}#symbolPickerButton{max-width:67%}
  #symbolPicker{inset:auto 0 0;margin:0;width:100%;height:84dvh;max-height:84dvh;padding:14px 14px max(12px,env(safe-area-inset-bottom));border-radius:15px 15px 0 0}
- .stock-pick-row{min-height:54px}#symbolStatus{font-size:11px!important}#mainSettings{width:min(420px,calc(100vw - 20px))}
+ .stock-pick-row{min-height:54px}#mainSettings{width:min(420px,calc(100vw - 20px))}
  .position-grip-delete{width:26px;height:26px}.position-grip{padding-right:29px}
 }
 /* Shared in-page alert/confirm popup. The dialog host keeps the DIV in the
@@ -570,8 +570,8 @@
 #tfGroup{grid-column:1/-1;grid-row:2;min-width:0;width:100%;flex-wrap:nowrap;align-items:center}
 #indicatorToolRow{grid-column:1/-1;grid-row:3;width:100%;min-width:0;justify-content:flex-start;align-items:center;gap:5px;flex:none}
 #symbolPickerButton,#mainSettingsButton,#tfGroup .tf-btn,#indToggleBtn,#drawToggle,#themeSelect,#activeIndicatorStrip>button{box-sizing:border-box;height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height);line-height:1.2;white-space:nowrap}
-#symbolPickerButton{flex:0 1 auto;max-width:min(70%,240px);text-overflow:ellipsis;overflow:hidden}
-#symbolStatus{flex:1 1 auto}
+#symbolPickerButton{flex:0 1 auto;max-width:min(100%,240px);text-overflow:ellipsis;overflow:hidden}
+
 #tfGroup .tf-btn{flex:1 1 auto;min-width:0}
 #activeIndicatorStrip{height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height);align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;gap:4px;touch-action:pan-x}
 #activeIndicatorStrip::-webkit-scrollbar{display:none;width:0;height:0}
@@ -580,8 +580,8 @@
 @media(min-width:1100px){
  .toolbar{grid-template-columns:minmax(0,max-content) max-content minmax(0,1fr) auto;grid-template-rows:var(--toolbar-control-height);gap:6px}
  #symbolTopRow{grid-column:1;grid-row:1;max-width:250px}
- #symbolPickerButton{max-width:165px}
- #symbolStatus{max-width:95px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #symbolPickerButton{max-width:220px}
+ 
  #tfGroup{grid-column:2;grid-row:1;width:auto}
  #tfGroup .tf-btn{flex:0 0 auto;padding:0 8px}
  #indicatorToolRow{grid-column:3;grid-row:1}
@@ -600,7 +600,6 @@
     <div id="symbolTopRow">
       <button type="button" class="ind-toggle-btn" id="symbolPickerButton" aria-haspopup="dialog" aria-controls="symbolPicker" aria-expanded="false">종목 선택 ▾</button>
       <select id="symbolSelect" hidden disabled aria-hidden="true" tabindex="-1"><option value="">종목 목록 불러오는 중</option></select>
-      <span id="symbolStatus" role="status" style="font-size:12px"></span>
     </div>
 
     <div class="tf-group" id="tfGroup">
@@ -970,11 +969,15 @@
         leftPriceScale:{borderColor:border},rightPriceScale:{borderColor:border},timeScale:{borderColor:border},
         crosshair:{vertLine:{color:cross,labelBackgroundColor:label},horzLine:{color:cross,labelBackgroundColor:label}}};
     }
+    // Horizontal wheel/pinch zoom remains active; the price axis is always automatic.
+    const chartScaleControls={mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:{time:true,price:false}};
     const initialTheme=chartThemeOptions();
     const chart = LightweightCharts.createChart(chartContainer, {
       width: chartContainer.clientWidth,
       height: chartContainer.clientHeight,
       ...initialTheme,
+      handleScale:chartScaleControls,
+      rightPriceScale:{...initialTheme.rightPriceScale,autoScale:true},
       crosshair: {
         ...initialTheme.crosshair,
         mode: LightweightCharts.CrosshairMode.Normal,
@@ -1828,7 +1831,6 @@
       if (!symbol) return;
       closePositionQuickEditor();cancelPositionDrag(false);cancelPositionPick(false);persistLastChart(symbol,tf);setPositionSymbol(symbol,tf);
       candleSeries.applyOptions({priceFormat:{type:'price',precision:2,minMove:0.01}});
-      document.getElementById('symbolStatus').textContent=(isUS(symbol)?'미국 · USD · ET':'국내 · KRW')+' · '+symbolMeta.size+'개 종목';
       drawingTools.clearContext();
       const id = ++requestId;
       const isIntraday = ['5m', '15m', '60m', '4h'].includes(tf);
@@ -1965,6 +1967,7 @@
     function updateSymbolButton(){
       const item=symbolMeta.get(symbolSelect.value);
       symbolPickerButton.textContent=item?item.name+' ('+item.code+') ▾':'종목 선택 ▾';
+      symbolPickerButton.title=item?item.name+' ('+item.code+')':'종목 선택';
     }
     function renderSymbolPicker(){
       const words=symbolSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -1982,7 +1985,7 @@
       symbolPickerMessage.textContent=rows.length?rows.length+'개 종목':'검색 결과가 없습니다.';
     }
     async function refreshRegisteredSymbols(initial=false){
-      const request=++symbolListRequest,status=document.getElementById('symbolStatus');
+      const request=++symbolListRequest;
       try{
         const res=await fetch('./data/symbols.json',{cache:'no-store'});
         if(!res.ok)throw new Error('종목 목록을 읽을 수 없습니다. HTTP '+res.status);
@@ -1998,12 +2001,11 @@
         symbolSelect.replaceChildren(...groupedSymbols(valid));symbolSelect.disabled=!valid.length;
         if(valid.some(s=>s.code===desired))symbolSelect.value=desired;
         updateSymbolButton();renderSymbolPicker();
-        if(!valid.length){status.textContent='등록된 종목 없음';return;}
-        status.textContent=(isUS()?'미국 · USD':'국내 · KRW')+' · '+valid.length+'개 종목';
+        if(!valid.length){symbolPickerMessage.textContent='등록된 종목이 없습니다.';symbolPickerButton.title='등록된 종목 없음';return;}
         if(initial||prior!==symbolSelect.value)await loadChartData(symbolSelect.value,currentTf);
       }catch(err){
         if(request!==symbolListRequest)return;
-        if(!symbolMeta.size){symbolSelect.disabled=true;status.textContent=err.message;}
+        if(!symbolMeta.size){symbolSelect.disabled=true;symbolPickerButton.title='종목 목록 불러오기 실패';if(initial&&!symbolPicker.open)void chartAlert(err.message||'종목 목록을 불러올 수 없습니다.',{title:'종목 목록 불러오기 실패'});}
         symbolPickerMessage.textContent='목록 갱신 실패. '+(symbolMeta.size?'기존 목록을 표시합니다.':'잠시 후 다시 시도하세요.');
       }
     }
@@ -2549,7 +2551,7 @@
     function oscSettings(){const k=selected;const toggle=(label,key)=>field(label,key,'number',null,null,null,[[1,'표시'],[0,'숨기기']]);if(k==='rsi'){field('RSI 기간','period','number',2,5000,1);field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);toggle('과매수선','highOn');toggle('중심선','midOn');toggle('과매도선','lowOn');}else{field('단기 기간','short','number',1,5000,1);field('장기 기간','long','number',2,5000,1);field('이동평균 방식','method','number',null,null,null,[[0,'단순 이동평균'],[1,'지수 이동평균']]);toggle('0 기준선','zeroOn');}field('신호선 기간','signal','number',1,5000,1);field('신호선 계산 방식','signalMethod','number',null,null,null,[[0,'단순 이동평균'],[1,'지수 이동평균']]);toggle(k==='rsi'?'RSI 선':k==='macd'?'MACD 선':'MAO 선','mainOn');toggle('신호선','signalOn');toggle(k==='mao'?'MAO 막대 (0 기준)':'히스토그램','histOn');field('지표 색상','mainColor','color');field('신호선 색상','signalColor','color');field(k==='mao'?'양수 막대 색상':'히스토그램 상승 색상','histUp','color');field(k==='mao'?'음수 막대 색상':'히스토그램 하락 색상','histDown','color');field('지표 선 두께','width','number',1,4,1);field('신호선 두께','signalWidth','number',1,4,1);for(const [label,key] of [['지표 선 스타일','style'],['신호선 스타일','signalStyle']])field(label,key,'number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);field('영역 높이 (픽셀)','height','number',55,300,5);}
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
-    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:{pinch:true,axisPressedMouseMove:{time:true,price:true}},layout:{panes:{enableResize:!mobileLayout.matches}}});
+    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{panes:{enableResize:!mobileLayout.matches}}});
     touchOptions();mobileLayout.addEventListener('change',()=>{touchOptions();layoutGutter();if(mobileLayout.matches)window.scrollTo(0,0);});
     // Suppress browser scrolling/pull-to-refresh only over the plot, without stopping chart event handlers.
     chartContainer.addEventListener('touchmove',e=>{if(mobileLayout.matches&&e.cancelable)e.preventDefault();},{passive:false});
