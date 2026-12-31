@@ -6,6 +6,23 @@ on:
         description: '종목 코드 (빈칸: 전체)'
         required: false
         type: string
+      op:
+        description: 'Operation (collect or add)'
+        required: false
+        default: 'collect'
+        type: string
+      symbol_name:
+        description: 'New symbol name'
+        required: false
+        type: string
+      symbol_market:
+        description: 'New symbol market (KR or US)'
+        required: false
+        type: string
+      symbol_exchange:
+        description: 'New symbol exchange (US only)'
+        required: false
+        type: string
       auth_ts:
         description: 'Worker authorization timestamp'
         required: true
@@ -30,6 +47,7 @@ on:
       - 'data1.py'
       - 'stock_us.py'
       - 'scripts/verify_dispatch.py'
+      - 'scripts/register_symbol.py'
       - '.github/workflows/update_data.yml'
 permissions:
   contents: read
@@ -65,6 +83,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
+      - name: Register symbol
+        if: github.event_name == 'workflow_dispatch' && inputs.op == 'add'
+        env:
+          STOCK_CODE: ${{ inputs.stock_code }}
+          SYMBOL_NAME: ${{ inputs.symbol_name }}
+          SYMBOL_MARKET: ${{ inputs.symbol_market }}
+          SYMBOL_EXCHANGE: ${{ inputs.symbol_exchange }}
+        run: python scripts/register_symbol.py
       - name: Collect
         id: collect
         continue-on-error: true
