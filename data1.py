@@ -83,6 +83,8 @@ class KiwoomApiError(RuntimeError):
 
 
 def diagnostic_error(exc):
+    if isinstance(exc, stock_us.DailyRowError):
+        return str(exc)
     if isinstance(exc, KiwoomApiError):
         return str(exc)
     if isinstance(exc, requests.HTTPError):
@@ -391,7 +393,10 @@ def sync_us_for_symbol(client, code, exchange):
     pending = {}
     requests_ok = 0
     errors = []
-    resolved_exchange = exchange
+    # SOXL NY mapping was confirmed by the saved minute-data run.
+    resolved_exchange = "NYSE" if code == "SOXL" and stock_us.exchange_code(exchange) == "NA" else exchange
+    if resolved_exchange != exchange:
+        print(f"[US {code}] 확인된 거래소 NY 사용 (symbols.json exchange=NYSE 권장)")
     exchange_confirmed = False
     def fetch_with_market_retry(fetcher, *args):
         nonlocal resolved_exchange, exchange_confirmed
@@ -415,7 +420,9 @@ def sync_us_for_symbol(client, code, exchange):
         existing = _load_json(path)
         try:
             if tf == "1d":
-                start = (datetime.fromisoformat(existing[-1]["time"]).date()+timedelta(days=1)).isoformat() if existing else DEFAULT_DAILY_START
+                # Refresh the available US daily history to recover previously rejected
+                # rows and reflect adjusted prices. Preserve existing dates not returned.
+                start = DEFAULT_DAILY_START
                 new = fetch_with_market_retry(stock_us.fetch_daily,start,end) if start <= end else []
             else:
                 start = existing[-1]["time"] if existing else 0

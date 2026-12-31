@@ -25,13 +25,19 @@ def _row(raw, fields):
         return dict(zip(fields, raw))
     raise ValueError("미국 API 응답 행 형식 오류")
 
+class DailyRowError(ValueError):
+    """A safe error label; does not include raw response values."""
+
 def _num(row, name):
     value = row.get(name)
     if value is None or str(value).strip() == "":
         raise ValueError("미국 API 응답에 필수 필드 없음: " + name)
-    n = abs(float(str(value).replace(",", "")))
+    try:
+        n = abs(float(str(value).replace(",", "").strip()))
+    except (ValueError, TypeError, OverflowError):
+        raise ValueError("미국 API 숫자 형식 오류: " + name) from None
     if not math.isfinite(n):
-        raise ValueError("미국 API 응답 숫자 오류")
+        raise ValueError("미국 API 응답 숫자 오류: " + name)
     return n
 
 def _candle(row, time, volume_key):
@@ -44,10 +50,37 @@ def _candle(row, time, volume_key):
 DAILY_FIELDS = ("cur_prc","pred_pre","flu_rt","acc_trde_qty","acc_trde_prica","open_pric","high_pric","low_pric","dt","upd_stkpc_tp","upd_rt")
 MINUTE_FIELDS = ("cur_prc","trde_qty","open_pric","high_pric","low_pric","cntr_tm","bus_dt","upd_stkpc_tp","upd_rt")
 
+def _daily_date(value):
+    # Daily date or dated timestamp only. No guessed day, no local timezone conversion.
+    text = str(value or "").strip()
+    for fmt in ("%Y%m%d", "%Y-%m-%d", "%Y/%m/%d", "%Y%m%d%H%M%S",
+                "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.strptime(text, fmt).date().isoformat()
+        except ValueError:
+            pass
+    return None
+
 def parse_daily(raw):
-    r = _row(raw, DAILY_FIELDS)
-    day = datetime.strptime(str(r["dt"]).replace("-",""), "%Y%m%d").date().isoformat()
-    return _candle(r, day, "acc_trde_qty")
+    try:
+        r = _row(raw, DAILY_FIELDS)
+    except ValueError:
+        raise DailyRowError("행 구조 오류") from None
+    # Kiwoom added bus_dt to daily responses in Dec 2026. Prefer valid
+    # business date in named responses; fall back to the legacy date.
+    day = _daily_date(r.get("bus_dt")) or _daily_date(r.get("dt"))
+    # Positional legacy rows use index 8 for dt. With an added date field,
+    # keep that layout and accept adjacent date fields if the legacy dt is invalid.
+    if not day and isinstance(raw, (list, tuple)) and len(raw) >= 12:
+        day = _daily_date(raw[9]) or _daily_date(raw[-1])
+    if not day:
+        raise DailyRowError("영업일자(bus_dt/dt) 형식 오류")
+    try:
+        return _candle(r, day, "acc_trde_qty")
+    except ValueError as exc:
+        # _num/_candle only raise our fixed labels, no data values.
+        raise DailyRowError(f"{day}: {exc}") from None
+
 
 def parse_minute(raw, bar_zone=ET):
     r = _row(raw, MINUTE_FIELDS)
@@ -63,8 +96,30 @@ def fetch_daily(client, code, exchange, start, end):
     body = {"stex_tp": exchange_code(exchange), "stk_cd": code, "strt_dt": end.replace("-",""),
             "upd_stkpc_tp": "1", "exrt_appl_tp": "0"}
     raw = client._post_paged("usa06012", body, "result_list", max_pages=30, path="/api/us/chart")
-    rows = [parse_daily(r) for r in raw]
-    return [r for r in rows if start <= r["time"] <= end]
+    parsed = {}
+    invalid = 0
+    samples = []
+    for row in raw:
+        try:
+            candle = parse_daily(row)
+        except DailyRowError as exc:
+            invalid += 1
+            if len(samples) < 5:
+                samples.append(str(exc))
+            continue
+        if start <= candle["time"] <= end:
+            parsed[candle["time"]] = candle
+    if invalid:
+        print(f"::warning::{code} 일봉 응답 {len(raw)}행 중 {invalid}행 제외 (형식/가격 검증 실패)")
+        for reason in samples:
+            print(f"[US {code} 1d] 제외 사유: {reason}")
+    if raw and invalid == len(raw):
+        raise DailyRowError("일봉 응답의 모든 행이 검증 실패; 위 제외 사유 확인")
+    # Keep only source candles that passed validation. Historical retries
+    # in data1.py can restore missing rows; never invent prices/volumes.
+    print(f"[US {code} 1d] 받은 일봉 {len(raw)}행 / 적용 가능 {len(parsed)}행")
+    return sorted(parsed.values(), key=lambda r:r["time"])
+
 
 def fetch_minute(client, code, exchange, scope, start_ts, end_ts):
     zone = ZoneInfo(os.getenv("KIWOOM_US_BAR_TZ", "America/New_York"))
