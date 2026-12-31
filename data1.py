@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import pandas as pd
 import requests
+import re
 import stock_us
 
 # ==========================================
@@ -47,6 +48,26 @@ def _pick(row: dict, keys: list[str], default=None):
     return default
 
 
+class KiwoomApiError(RuntimeError):
+    def __init__(self, api_id, code):
+        # Only expose a bounded numeric code, never raw response or credentials.
+        safe_code = str(code)
+        if not re.fullmatch(r"-?[0-9]{1,10}", safe_code):
+            safe_code = "UNKNOWN"
+        self.api_id = api_id
+        self.code = safe_code
+        super().__init__(f"Kiwoom API {api_id} return_code={safe_code}")
+
+def diagnostic_error(exc):
+    if isinstance(exc, KiwoomApiError):
+        return str(exc)
+    if isinstance(exc, requests.HTTPError):
+        response = exc.response
+        return "HTTP " + str(response.status_code) if response is not None else "HTTP error"
+    if isinstance(exc, RuntimeError) and str(exc) == "신규 데이터가 없습니다. API 이용 권한·종목·거래소 확인":
+        return "조회 응답에 저장할 신규 봉 없음 (거래소/날짜/데이터 범위 확인)"
+    return type(exc).__name__
+
 class KiwoomMockClient:
     def __init__(self, app_key: str, secret_key: str, mode: str = "mock"):
         self.app_key = app_key
@@ -55,6 +76,7 @@ class KiwoomMockClient:
             raise ValueError("KIWOOM mode: mock 또는 live")
         self.base_url = "https://api.kiwoom.com" if mode == "live" else "https://mockapi.kiwoom.com"
         self.last_request = 0.0
+        self.mode = mode
         self.token: str | None = None
 
     def issue_token(self) -> str:
@@ -123,9 +145,11 @@ class KiwoomMockClient:
             data = res.json()
 
             if str(data.get("return_code", 0)) != "0":
-                raise RuntimeError(f"Kiwoom API error: {data.get('return_msg', 'unknown')}")
+                raise KiwoomApiError(api_id, data.get("return_code"))
             chunk = data.get(list_key)
             if not isinstance(chunk, list) or not chunk:
+                if path == "/api/us/chart":
+                    print(f"[US API {api_id}] return_code=0, result_list=" + ("empty" if isinstance(chunk, list) else "missing or invalid"))
                 break
             rows.extend(chunk)
 
@@ -336,6 +360,7 @@ def sync_all_for_symbol(client: KiwoomMockClient, stk_cd: str) -> None:
 
 
 def sync_us_for_symbol(client, code, exchange):
+    print(f"[US {code}] mode={client.mode}, exchange={stock_us.exchange_code(exchange)}")
     yesterday = datetime.now(stock_us.ET).date() - timedelta(days=1)
     end = yesterday.isoformat()
     end_ts = int(datetime.combine(yesterday, datetime.max.time(), stock_us.ET).timestamp())
@@ -361,7 +386,7 @@ def sync_us_for_symbol(client, code, exchange):
             requests_ok += 1
         except Exception as exc:
             errors.append(tf)
-            print(f"::warning::{code} {tf} 수집 실패: {type(exc).__name__} (API 권한/응답 확인)")
+            print(f"::warning::{code} {tf} 수집 실패: {diagnostic_error(exc)} (API 권한/응답 확인)")
     for tf, rows in pending.items():
         _save_json(DATA_DIR / f"{code}_{tf}.json",rows)
     if "1d" in pending:
@@ -425,7 +450,7 @@ def main():
                 sync_all_for_symbol(clients[market], code)
         except Exception as exc:
             failed += 1
-            print(f"::warning::{code} 수집 실패: {type(exc).__name__} (기존 저장 데이터 유지, 성공한 봉만 갱신)")
+            print(f"::warning::{code} 수집 실패: {diagnostic_error(exc)} (기존 저장 데이터 유지, 성공한 봉만 갱신)")
         pytime.sleep(1.1)
     if not attempted:
         print("대상 종목 없음")
