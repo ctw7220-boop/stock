@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import pandas as pd
 import requests
+import stock_us
 
 # ==========================================
 # 1. 환경 설정 (발급받은 모의투자 키 입력)
@@ -47,10 +48,13 @@ def _pick(row: dict, keys: list[str], default=None):
 
 
 class KiwoomMockClient:
-    def __init__(self, app_key: str, secret_key: str):
+    def __init__(self, app_key: str, secret_key: str, mode: str = "mock"):
         self.app_key = app_key
         self.secret_key = secret_key
-        self.base_url = "https://mockapi.kiwoom.com"
+        if mode not in ("mock", "live"):
+            raise ValueError("KIWOOM mode: mock 또는 live")
+        self.base_url = "https://api.kiwoom.com" if mode == "live" else "https://mockapi.kiwoom.com"
+        self.last_request = 0.0
         self.token: str | None = None
 
     def issue_token(self) -> str:
@@ -90,8 +94,9 @@ class KiwoomMockClient:
         max_pages: int = 5,
         delay: float = 1.0,
         max_retries: int = 3,
+        path: str = "/api/dostk/chart",
     ) -> list[dict]:
-        url = f"{self.base_url}/api/dostk/chart"
+        url = f"{self.base_url}{path}"
         cont_yn = "N"
         next_key = ""
         rows: list[dict] = []
@@ -101,6 +106,9 @@ class KiwoomMockClient:
 
             res = None
             for attempt in range(max_retries):
+                if path == "/api/us/chart":
+                    pytime.sleep(max(0, 1.05 - (pytime.monotonic() - self.last_request)))
+                self.last_request = pytime.monotonic()
                 res = requests.post(url, headers=headers, json=body, timeout=15)
                 if res.status_code == 429:
                     wait_sec = 2.0 * (attempt + 1)
@@ -242,12 +250,12 @@ def build_weekly_monthly_from_daily(stk_cd: str, daily_candles: list[dict]) -> N
     _save_json(DATA_DIR / f"{stk_cd}_1M.json", monthly)
 
 
-def build_4h_from_60m(stk_cd: str, candles_60m: list[dict]) -> None:
+def build_4h_from_60m(stk_cd: str, candles_60m: list[dict], market_tz=KST) -> None:
     """60분봉을 국내장 08:00~20:00 기준 4시간 단위(08:00, 12:00, 16:00)로 집계"""
     if not candles_60m:
         return
     df = pd.DataFrame(candles_60m)
-    df["dt"] = pd.to_datetime(df["time"], unit="s", utc=True).dt.tz_convert(KST)
+    df["dt"] = pd.to_datetime(df["time"], unit="s", utc=True).dt.tz_convert(market_tz)
     df = df.set_index("dt").sort_index()
 
     # 08:00 시작 기준 4시간 단위(offset='8h')로 구간 분할
@@ -327,23 +335,102 @@ def sync_all_for_symbol(client: KiwoomMockClient, stk_cd: str) -> None:
             build_4h_from_60m(stk_cd, min_existing)
 
 
+def sync_us_for_symbol(client, code, exchange):
+    yesterday = datetime.now(stock_us.ET).date() - timedelta(days=1)
+    end = yesterday.isoformat()
+    end_ts = int(datetime.combine(yesterday, datetime.max.time(), stock_us.ET).timestamp())
+    pending = {}
+    requests_ok = 0
+    errors = []
+    for tf in ("1d", "5m", "15m", "60m"):
+        path = DATA_DIR / f"{code}_{tf}.json"
+        existing = _load_json(path)
+        try:
+            if tf == "1d":
+                start = (datetime.fromisoformat(existing[-1]["time"]).date()+timedelta(days=1)).isoformat() if existing else DEFAULT_DAILY_START
+                new = stock_us.fetch_daily(client,code,exchange,start,end) if start <= end else []
+            else:
+                start = existing[-1]["time"] if existing else 0
+                new = stock_us.fetch_minute(client,code,exchange,int(tf[:-1]),start,end_ts) if start < end_ts else []
+            if not existing and not new:
+                raise RuntimeError("신규 데이터가 없습니다. API 이용 권한·종목·거래소 확인")
+            merged = {r["time"]:r for r in existing}
+            merged.update({r["time"]:r for r in new})
+            pending[tf] = sorted(merged.values(),key=lambda r:r["time"])
+            print(f"[{code} {tf}] +{len(new)}개 / {len(merged)}개")
+            requests_ok += 1
+        except Exception as exc:
+            errors.append(tf)
+            print(f"::warning::{code} {tf} 수집 실패: {type(exc).__name__} (API 권한/응답 확인)")
+    for tf, rows in pending.items():
+        _save_json(DATA_DIR / f"{code}_{tf}.json",rows)
+    if "1d" in pending:
+        build_weekly_monthly_from_daily(code,pending["1d"])
+    if "60m" in pending:
+        build_4h_from_60m(code,pending["60m"],stock_us.ET)
+    if not requests_ok or errors:
+        raise RuntimeError("일부 미국 데이터 수집 실패: " + ", ".join(errors))
+
+
 def main():
-    if not APP_KEY or not SECRET_KEY:
-        raise SystemExit("Set KIWOOM_APP_KEY and KIWOOM_SECRET_KEY first.")
-    client = KiwoomMockClient(APP_KEY, SECRET_KEY)
-    client.issue_token()
-
     symbol_list = json.loads((DATA_DIR / "symbols.json").read_text(encoding="utf-8"))
-    codes = list(dict.fromkeys(str(item["code"]) for item in symbol_list))
-    if not codes or any(not code.isdigit() or len(code) != 6 for code in codes):
-        raise ValueError("symbols.json: 6자리 종목 코드 필요")
-    selected = os.getenv("STOCK_CODE", "").strip()
-    if selected and selected not in codes:
+    if not isinstance(symbol_list,list) or not symbol_list:
+        raise ValueError("symbols.json: 종목 배열 필요")
+    symbols = {}
+    for item in symbol_list:
+        code = str(item["code"])
+        market = str(item.get("market","KR")).upper()
+        if market == "KR":
+            if not (len(code)==6 and code.isascii() and code.isdigit()):
+                raise ValueError("국내 종목은 6자리 숫자")
+        elif market == "US":
+            if not stock_us.valid_us_code(code):
+                raise ValueError("미국 종목은 영문 티커")
+            stock_us.exchange_code(item.get("exchange"))
+        else:
+            raise ValueError("market은 KR 또는 US")
+        if code in symbols:
+            raise ValueError("중복 종목 코드")
+        symbols[code] = (market, item)
+    selected = os.getenv("STOCK_CODE","").strip().upper()
+    market_filter = os.getenv("STOCK_MARKET","").strip().upper()
+    if selected and selected not in symbols:
         raise ValueError("등록되지 않은 종목")
-    for code in ([selected] if selected else codes):
-        sync_all_for_symbol(client, code)
-        pytime.sleep(1.0)
-
+    if market_filter not in ("","KR","US"):
+        raise ValueError("STOCK_MARKET은 KR 또는 US")
+    clients = {}
+    attempted = failed = 0
+    for code, (market, item) in symbols.items():
+        if (selected and code != selected) or (market_filter and market != market_filter):
+            continue
+        attempted += 1
+        try:
+            if market not in clients:
+                key, secret = APP_KEY, SECRET_KEY
+                mode = os.getenv("KIWOOM_MODE","mock")
+                if market == "US":
+                    us_key, us_secret = os.getenv("KIWOOM_US_APP_KEY",""), os.getenv("KIWOOM_US_SECRET_KEY","")
+                    if bool(us_key) != bool(us_secret):
+                        raise ValueError("미국 전용 키는 두 개 모두 설정")
+                    key, secret = (us_key, us_secret) if us_key else (key,secret)
+                    mode = os.getenv("KIWOOM_US_MODE") or mode
+                if not key or not secret:
+                    raise ValueError("API 키 미설정")
+                client = KiwoomMockClient(key,secret,mode)
+                client.issue_token()
+                clients[market] = client
+            if market == "US":
+                sync_us_for_symbol(clients[market], code, item["exchange"])
+            else:
+                sync_all_for_symbol(clients[market], code)
+        except Exception as exc:
+            failed += 1
+            print(f"::warning::{code} 수집 실패: {type(exc).__name__} (기존 저장 데이터 유지, 성공한 봉만 갱신)")
+        pytime.sleep(1.1)
+    if not attempted:
+        print("대상 종목 없음")
+    if failed:
+        raise SystemExit(f"{attempted}개 중 {failed}개 종목 일부 또는 전체 수집 실패")
 
 if __name__ == "__main__":
     main()
