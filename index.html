@@ -483,6 +483,21 @@
  .quick-editor-field input{font-size:16px}
  .quick-editor-foot button,.quick-editor-head button{min-height:32px}
 }
+/* Price-line tags are purely numeric; color identifies the category. Native axis
+   labels for these lines are disabled to avoid competing with candle prices. */
+.position-grip{width:var(--position-grip-width,145px);box-sizing:border-box;max-width:none;z-index:1;min-height:30px;padding:3px 5px;gap:2px;overflow:visible;white-space:normal;text-align:left;font-size:11px;line-height:13px}
+.position-grip .position-grip-name,.position-grip .position-grip-result{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:1px 5px;width:100%;max-width:none;overflow:visible;white-space:normal;text-overflow:clip}
+.position-grip .position-grip-name>span,.position-grip .position-grip-result>span{white-space:normal;overflow-wrap:anywhere;overflow:visible;max-width:100%;text-overflow:clip;font-variant-numeric:tabular-nums}
+.position-grip-price{font-weight:600}
+.position-grip-projection,.position-grip-rate{font-size:10px;font-weight:600}
+.position-grip-leader{position:absolute;z-index:0;pointer-events:none;border-right:1px dashed var(--grip-color);opacity:.85}
+.position-grip-leader[hidden]{display:none}
+#positionRailOverflow{pointer-events:auto;border:1px solid var(--border);background:var(--control);color:var(--text);border-radius:4px;font-size:10px;padding:3px;cursor:pointer}
+#positionRailOverflow[hidden]{display:none}
+@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+ .position-grip{padding:3px 4px;line-height:13px;font-size:11px}
+ .position-grip-projection,.position-grip-rate{font-size:10px}
+}
 </style>
 </head>
 <body>
@@ -587,6 +602,7 @@
         <button type="button" id="quickTake" data-quick-kind="take" disabled>익절</button>
         <button type="button" id="quickStop" data-quick-kind="stop" disabled>손절</button>
       </div>
+      <button type="button" id="positionRailOverflow" hidden title="가격선 목록 및 설정">나머지 가격선</button>
       <small id="positionQuickMessage" role="status" hidden></small>
     </section>
     <div id="candleTooltip"></div>
@@ -596,7 +612,7 @@
   <dialog id="positionDialog" aria-labelledby="positionTitle">
     <form id="positionForm">
       <div class="dialog-head"><strong id="positionTitle">진입가 설정</strong><button type="button" id="positionClose" aria-label="닫기">✕</button></div>
-      <label class="position-field" for="positionPrice">진입가 (1주당 원)<span class="position-price-input"><input id="positionPrice" name="price" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" required placeholder="예: 70000"><button type="button" data-pick-position="positionPrice">차트 선택</button></span></label>
+      <label class="position-field" for="positionPrice"><span id="positionPriceLabel">진입가 (1주당 원)</span><span class="position-price-input"><input id="positionPrice" name="price" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" required placeholder="예: 70000"><button type="button" data-pick-position="positionPrice">차트 선택</button></span></label>
       <label class="position-check"><input id="positionShowEntry" type="checkbox" checked> 진입가 선 표시</label>
       <label class="position-field" for="positionQty">보유 수량 (주)<input id="positionQty" name="quantity" type="number" inputmode="numeric" min="1" max="1000000000" step="1" required placeholder="예: 10"></label>
       <div class="position-target-group">
@@ -613,7 +629,7 @@
         <label class="position-field">매수 수수료율<input id="positionBuyFee" type="number" inputmode="decimal" min="0" max="100" step="0.0001" value="0.015"></label>
         <label class="position-field">매도 수수료율<input id="positionSellFee" type="number" inputmode="decimal" min="0" max="100" step="0.0001" value="0.015"></label>
         <label class="position-field">매도세율<input id="positionSellTax" type="number" inputmode="decimal" min="0" max="100" step="0.0001" value="0.20"></label>
-        <small>일반 국내 주식 기준: KRX 0.015%, NXT 0.0145%, 매도세 0.20%. 우대 수수료·ETF·기타 세금은 직접 확인 및 조정하세요.</small>
+        <small id="positionFeeNote">일반 국내 주식 기준: KRX 0.015%, NXT 0.0145%, 매도세 0.20%. 우대 수수료·ETF·기타 세금은 직접 확인 및 조정하세요.</small>
       </details>
       <div class="position-details">
         <div><span>총 매수금액</span><strong id="positionCostPreview">—</strong></div>
@@ -655,6 +671,30 @@
     const chartWrapper = document.getElementById('chartWrapper');
     const chartContainer = document.getElementById('chart');
     const symbolSelect = document.getElementById('symbolSelect');
+    const symbolMeta=new Map();
+    const isUS=(symbol=symbolSelect.value)=>symbolMeta.get(symbol)?.market==='US';
+    const marketZone=(symbol=symbolSelect.value)=>isUS(symbol)?'America/New_York':'Asia/Seoul';
+    const moneyUnit=(symbol=symbolSelect.value)=>isUS(symbol)?' USD':'원';
+    function marketDateParts(time,symbol=symbolSelect.value){
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:marketZone(symbol),year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(time));
+      const p=Object.fromEntries(parts.map(v=>[v.type,v.value]));
+      return {day:p.year+'-'+p.month+'-'+p.day,clock:p.hour+':'+p.minute,iso:p.year+'-'+p.month+'-'+p.day+'T'+p.hour+':'+p.minute+':'+p.second+'Z'};
+    }
+    function marketMidnight(day,symbol=symbolSelect.value){
+      if(!isUS(symbol))return Date.parse(day+'T00:00:00+09:00');
+      const desired=Date.parse(day+'T00:00:00Z');let actual=desired;
+      for(let i=0;i<3;i++)actual+=desired-Date.parse(marketDateParts(actual,symbol).iso);
+      return actual;
+    }
+    function groupedSymbols(rows){
+      const groups=[];
+      for(const market of ['KR','US']){
+        const group=document.createElement('optgroup');group.label=market==='US'?'미국 주식 (USD)':'국내 주식 (KRW)';
+        for(const row of rows.filter(r=>r.market===market))group.append(new Option(row.name+' ('+row.code+')',row.code));
+        if(group.children.length)groups.push(group);
+      }
+      return groups;
+    }
     const tfButtons = document.querySelectorAll('.tf-btn');
     const indWrapper = document.getElementById('indWrapper');
     const indToggleBtn = document.getElementById('indToggleBtn');
@@ -735,7 +775,7 @@
       if (typeof time === 'string') return currentTf==='1y'?time.slice(0,4)+'년':time;
       const date = new Date(time * 1000);
       return new Intl.DateTimeFormat('ko-KR', {
-        timeZone: 'Asia/Seoul',
+        timeZone: marketZone(),
         year: 'numeric',
         month: '2-digit',
         day: '2-digit',
@@ -1088,18 +1128,19 @@
       }
       return out;
     }
-    function cleanPosition(row){
+    function cleanPosition(row,symbol=positionSymbol){
+      const fees=isUS(symbol)?{buyFee:0,sellFee:0,sellTax:0}:defaultPositionFees;
       // Earlier versions started with zero fees; migrate those to the normal KRX defaults.
       const oldZero=!row.feeVersion&&!(row.buyFee||row.sellFee||row.sellTax);
-      const f=oldZero?defaultPositionFees:row;
+      const f=oldZero?fees:row;
       return {price:row.price,quantity:row.quantity,showEntry:row.showEntry!==false,
         takes:cleanTargets(row.takes,row.take,row.showTake,row.quantity),stops:cleanTargets(row.stops,row.stop,row.showStop,row.quantity),
-        buyFee:validFee(f.buyFee,defaultPositionFees.buyFee),sellFee:validFee(f.sellFee,defaultPositionFees.sellFee),sellTax:validFee(f.sellTax,defaultPositionFees.sellTax),feeVersion:1};
+        buyFee:validFee(f.buyFee,fees.buyFee),sellFee:validFee(f.sellFee,fees.sellFee),sellTax:validFee(f.sellTax,fees.sellTax),feeVersion:1};
     }
     function readPosition(symbol){
       if(positionMemory.has(symbol))return positionMemory.get(symbol);
       let found=null;
-      try{const row=JSON.parse(localStorage.getItem(positionKey+symbol)||'null');if(row&&validatePosition(row.price,row.quantity))found=cleanPosition(row);}catch{}
+      try{const row=JSON.parse(localStorage.getItem(positionKey+symbol)||'null');if(row&&validatePosition(row.price,row.quantity))found=cleanPosition(row,symbol);}catch{}
       positionMemory.set(symbol,found);return found;
     }
     function writePosition(symbol,value){
@@ -1148,12 +1189,13 @@
       const target=targetForDef(v.def);
       if(!target)return;
       v.def.quantity=target.quantity;
-      const name=v.def.name+' · '+positionFormat(target.quantity)+'주';
-      const net=v.def.kind==='entry'?null:targetProjection(positionData,target.price,target.quantity);
-      const info=v.def.kind==='entry'?'매수 '+positionFormat(target.price*target.quantity)+'원':(net?positionSigned(net.pnl)+'원':'—');
-      v.caption.textContent=name;v.projected.textContent=info;
-      showPositionTone(v.projected,net?.pnl);
-      v.handle.title=name+' / '+info+' · 클릭 수량 설정, 드래그 가격 변경';
+      const quantity=positionFormat(target.quantity)+'주',price=positionFormat(target.price)+moneyUnit(positionSymbol);
+      const net=v.def.kind==='entry'?targetProjection(positionData,positionQuote?.price,target.quantity):targetProjection(positionData,target.price,target.quantity);
+      const info=net?positionSigned(net.pnl)+moneyUnit(positionSymbol):'—';
+      const rate=net?positionSigned(net.rate)+'%':'—';
+      v.qty.textContent=quantity;v.price.textContent=price;v.projected.textContent=info;v.rate.textContent=rate;
+      showPositionTone(v.projected,net?.pnl);showPositionTone(v.rate,net?.rate);
+      v.handle.title=v.def.name+' · '+quantity+' / '+price+' · '+(isUS(positionSymbol)&&!hasPositionFees(positionData)?'비용 전 손익 ':'예상 순손익 ')+info+' ('+rate+') · 클릭 수량 설정, 드래그 가격 변경';
       v.handle.setAttribute('aria-label',v.handle.title);
     }
     function syncPositionLines(){
@@ -1161,41 +1203,75 @@
       for(const v of positionLines)candleSeries.removePriceLine(v.line);
       positionLines=[];positionRail.replaceChildren();
       for(const def of positionLineDefinitions(positionData)){
-        const line=candleSeries.createPriceLine({price:def.price,color:def.color,lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''});
+        const line=candleSeries.createPriceLine({price:def.price,color:def.color,lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
         const handle=document.createElement('button');handle.type='button';handle.className='position-grip';handle.style.setProperty('--grip-color',def.color);
         const caption=document.createElement('span');caption.className='position-grip-name';
+        const qty=document.createElement('span');qty.className='position-grip-qty';
+        const price=document.createElement('span');price.className='position-grip-price';
+        caption.append(qty,price);
+        const projection=document.createElement('span');projection.className='position-grip-result';
         const projected=document.createElement('span');projected.className='position-grip-projection';
-        handle.append(caption,projected);
-        handle.dataset.kind=def.kind;positionRail.append(handle);
-        const v={def,line,handle,caption,projected};positionLines.push(v);refreshPositionGrip(v);bindPositionDrag(v);
+        const rate=document.createElement('span');rate.className='position-grip-rate';
+        projection.append(projected,rate);handle.append(caption,projection);
+        const leader=document.createElement('span');leader.className='position-grip-leader';leader.style.setProperty('--grip-color',def.color);leader.hidden=true;
+        handle.dataset.kind=def.kind;positionRail.append(leader,handle);
+        const v={def,line,handle,qty,price,projected,rate,leader};positionLines.push(v);refreshPositionGrip(v);bindPositionDrag(v);
       }
       schedulePositionRail();
     }
     function schedulePositionRail(){if(!positionRailFrame)positionRailFrame=requestAnimationFrame(updatePositionRail);}
+    let positionRailReserve=0;
+    function packPositionLabels(items,height,maxColumns,gap=3){
+      const columns=[];let overflow=0;
+      for(const item of items){
+        if(item.height>height){overflow++;continue;}
+        let col=columns.find(c=>c.used+(c.items.length?gap:0)+item.height<=height);
+        if(!col&&columns.length<maxColumns){col={items:[],used:0};columns.push(col);}
+        if(!col){overflow++;continue;}
+        col.used+=(col.items.length?gap:0)+item.height;col.items.push(item);
+      }
+      for(const [column,col] of columns.entries()){
+        let edge=0;
+        for(const el of col.items){el.top=Math.max(edge,Math.min(height-el.height,el.y-el.height/2));edge=el.top+el.height+gap;}
+        edge=height;
+        for(let i=col.items.length-1;i>=0;i--){const el=col.items[i];el.top=Math.max(0,Math.min(el.top,edge-el.height));edge=el.top-gap;el.column=column;}
+      }
+      return {columns,overflow};
+    }
     function updatePositionRail(){
       positionRailFrame=0;
       const w=chart.timeScale().width(),h=chart.panes()[0]?.getHeight()||0,axis=Math.max(0,chartContainer.clientWidth-w);
       positionRail.style.width=Math.max(0,w)+'px';positionRail.style.height=Math.max(0,h)+'px';
-      const reserve=positionLines.length?Math.min(128,Math.floor(w*.46)):0;
-      positionRail.style.setProperty('--position-grip-width',Math.max(65,reserve-5)+'px');
-      positionPanel.style.right=(axis+reserve+5)+'px';positionPanel.style.maxWidth=Math.max(72,Math.min(205,w-reserve-12))+'px';
+      const width=Math.max(76,Math.min(160,Math.floor(w*.51))),stride=width+7;
+      positionRail.style.setProperty('--position-grip-width',width+'px');
       const visible=[];
       for(const v of positionLines){
         const y=candleSeries.priceToCoordinate(v.def.price);
+        v.leader.hidden=true;
         v.handle.hidden=!Number.isFinite(y)||y<0||y>h;
-        if(!v.handle.hidden)visible.push({v,y});
+        if(!v.handle.hidden)visible.push({v,y,height:Math.max(28,v.handle.offsetHeight)});
       }
       visible.sort((a,b)=>a.y-b.y);
-      // Space close labels so each can still be selected. Drag uses original price coordinate.
-      const height=34;
-      let last=-height;
-      for(const el of visible){el.top=Math.max(17,el.y,last+height);last=el.top;}
-      let next=h+height;
-      for(let i=visible.length-1;i>=0;i--){const el=visible[i];el.top=Math.min(el.top,next-height,h-17);next=el.top;}
-      for(const el of visible){el.v.handle.hidden=el.top<15;el.v.handle.style.top=el.top+'px';}
+      const maxColumns=Math.max(1,Math.min(2,Math.floor((w-100)/stride)));
+      const packed=packPositionLabels(visible,h,maxColumns);
+      const placed=new Set();
+      for(const col of packed.columns)for(const el of col.items){
+        const right=el.column*stride+4,center=el.top+el.height/2;
+        el.v.handle.style.right=right+'px';el.v.handle.style.top=center+'px';placed.add(el.v);
+        if(Math.abs(center-el.y)>4){
+          const leader=el.v.leader;leader.hidden=false;leader.style.right=(right-2)+'px';leader.style.top=Math.min(center,el.y)+'px';leader.style.height=Math.abs(center-el.y)+'px';
+        }
+      }
+      for(const el of visible)el.v.handle.hidden=!placed.has(el.v);
+      const reserve=packed.columns.length?packed.columns.length*stride:0;positionRailReserve=reserve;
+      positionPanel.style.right=(axis+reserve+5)+'px';
+      positionPanel.style.maxWidth=Math.max(68,Math.min(200,w-reserve-10))+'px';
+      const more=posEl('positionRailOverflow');more.hidden=!packed.overflow;
+      more.textContent='가격선 '+packed.overflow+'개 더 보기';
       if(positionQuickState)layoutPositionQuickEditor();
       if(positionLines.length&&!document.hidden)schedulePositionRail();
     }
+    posEl('positionRailOverflow').onclick=e=>{e.stopPropagation();posEl('positionEdit').click();};
     function cancelPositionDrag(commit){
       const drag=positionDrag;if(!drag)return;
       positionDrag=null;
@@ -1247,21 +1323,21 @@
       posEl('quickEntry').disabled=!positionSymbol;
       posEl('quickTake').disabled=posEl('quickStop').disabled=!positionSymbol||!positionData;
       for(const v of positionLines)refreshPositionGrip(v);
-      posEl('positionQuote').textContent=quote?positionFormat(quote.price)+'원':'—';
+      posEl('positionQuote').textContent=quote?positionFormat(quote.price)+moneyUnit(positionSymbol):'—';
       posEl('positionAsOf').textContent=quote?quote.label+' · 저장 시세':'저장 시세 없음';
-      posEl('positionEntrySummary').textContent=positionData?'진입가 '+positionFormat(positionData.price)+'원 · '+positionFormat(positionData.quantity)+'주':'진입가·수량 입력';
+      posEl('positionEntrySummary').textContent=positionData?'진입가 '+positionFormat(positionData.price)+moneyUnit(positionSymbol)+' · '+positionFormat(positionData.quantity)+'주':'진입가·수량 입력';
       const m=positionData?positionMath(positionData.price,positionData.quantity,quote?.price):null;
       const calc=hasPositionFees(positionData)?positionNet(m,positionData):m;
-      posEl('positionPnlLabel').textContent=hasPositionFees(positionData)?'예상 순손익':'세전 손익';
+      posEl('positionPnlLabel').textContent=hasPositionFees(positionData)?'예상 순손익':isUS(positionSymbol)?'비용 전 손익':'세전 손익';
       const pnl=posEl('positionPnl'),rate=posEl('positionReturn');
-      pnl.textContent=Number.isFinite(calc?.pnl)?positionSigned(calc.pnl)+'원':'—';
+      pnl.textContent=Number.isFinite(calc?.pnl)?positionSigned(calc.pnl)+moneyUnit(positionSymbol):'—';
       rate.textContent=Number.isFinite(calc?.rate)?'('+positionSigned(calc.rate)+'%)':'—';
       showPositionTone(pnl,calc?.pnl);showPositionTone(rate,calc?.rate);
       if(positionDialog.open)renderPositionPreview();if(positionQuickState)updatePositionQuickPreview();schedulePositionRail();
     }
     let positionQuickState=null,positionQuickMessageTimer=0;
     const positionQuickEditor=document.createElement('form');positionQuickEditor.id='positionQuickEditor';positionQuickEditor.hidden=true;
-    positionQuickEditor.innerHTML='<div class="quick-editor-head"><strong id="quickEditorTitle"></strong><button type="button" id="quickEditorClose" aria-label="닫기">×</button></div><label class="quick-editor-field">가격 (원)<input id="quickEditorPrice" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" required></label><label class="quick-editor-field">수량 (주)<input id="quickEditorQty" type="number" inputmode="numeric" min="1" max="1000000000" step="1" required></label><div id="quickEditorAvailable"></div><div class="quick-editor-profit"><span id="quickEditorProfitLabel"></span><strong id="quickEditorProfit">—</strong></div><small id="quickEditorError" role="status" hidden></small><div class="quick-editor-foot"><button type="button" id="quickEditorDelete">삭제</button><button type="submit">저장</button></div>';
+    positionQuickEditor.innerHTML='<div class="quick-editor-head"><strong id="quickEditorTitle"></strong><button type="button" id="quickEditorClose" aria-label="닫기">×</button></div><label class="quick-editor-field"><span id="quickEditorCurrency">가격 (원)</span><input id="quickEditorPrice" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" required></label><label class="quick-editor-field">수량 (주)<input id="quickEditorQty" type="number" inputmode="numeric" min="1" max="1000000000" step="1" required></label><div id="quickEditorAvailable"></div><div class="quick-editor-profit"><span id="quickEditorProfitLabel"></span><strong id="quickEditorProfit">—</strong></div><small id="quickEditorError" role="status" hidden></small><div class="quick-editor-foot"><button type="button" id="quickEditorDelete">삭제</button><button type="submit">저장</button></div>';
     chartContainer.append(positionQuickEditor);
     function quickMessage(text){
       const el=posEl('positionQuickMessage');el.textContent=text;el.hidden=!text;
@@ -1289,7 +1365,7 @@
       const width=positionQuickEditor.offsetWidth,height=positionQuickEditor.offsetHeight;
       const price=Number(posEl('quickEditorPrice').value)||positionQuickState.price;
       const y=candleSeries.priceToCoordinate(price);
-      const reserve=positionLines.length?Math.min(128,Math.floor(w*.46)):0;
+      const reserve=positionRailReserve;
       positionQuickEditor.style.left=Math.max(4,w-reserve-width-6)+'px';
       positionQuickEditor.style.top=Math.max(4,Math.min(availableHeight-height-4,Number.isFinite(y)?y-height/2:12))+'px';
     }
@@ -1303,9 +1379,10 @@
       if(kind!=='entry'&&quickCapacity(kind,id)<1){quickMessage('남은 수량이 없습니다. 기존 수량을 조정하세요.');return;}
       const label=kind==='entry'?'진입가':kind==='take'?'익절가':'손절가';
       // Show a temporary line for the selected price; do not save an assumed quantity.
-      const preview=isNew||target.price!==price?candleSeries.createPriceLine({price,color:kind==='entry'?'#d6a400':kind==='take'?'#d84348':'#3578d4',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:'입력 중'}):null;
+      const preview=isNew||target.price!==price?candleSeries.createPriceLine({price,color:kind==='entry'?'#d6a400':kind==='take'?'#d84348':'#3578d4',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:'입력 중'}):null;
       positionQuickState={kind,id:target&&kind!=='entry'?target.id:id,price,symbol:positionSymbol,preview,isNew};
       posEl('quickEditorTitle').textContent=label+' · 수량 설정';
+      posEl('quickEditorCurrency').textContent='가격 ('+(isUS(positionSymbol)?'USD':'원')+')';
       posEl('quickEditorPrice').value=price;
       posEl('quickEditorQty').value=target?.quantity??'';
       posEl('quickEditorQty').min=kind==='entry'?quickEntryMinimum():1;
@@ -1320,8 +1397,8 @@
       const out=posEl('quickEditorProfit');
       posEl('quickEditorAvailable').textContent=q.kind==='entry'?(quickEntryMinimum()>1?'설정된 목표 수량 이상: '+quickEntryMinimum()+'주':'보유 수량을 입력하세요.'):'설정 가능 수량 '+positionFormat(quickCapacity(q.kind,q.id))+'주';
       const net=q.kind==='entry'?null:targetProjection(positionData,price,qty);
-      posEl('quickEditorProfitLabel').textContent=q.kind==='entry'?'총 매수금액':'예상 순손익';
-      out.textContent=q.kind==='entry'?(validatePosition(price,qty)?positionFormat(price*qty)+'원':'—'):(net?positionSigned(net.pnl)+'원 ('+positionSigned(net.rate)+'%)':'—');
+      posEl('quickEditorProfitLabel').textContent=q.kind==='entry'?'총 매수금액':isUS(positionSymbol)&&!hasPositionFees(positionData)?'비용 전 손익':'예상 순손익';
+      out.textContent=q.kind==='entry'?(validatePosition(price,qty)?positionFormat(price*qty)+moneyUnit(positionSymbol):'—'):(net?positionSigned(net.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(net.rate)+'%)':'—');
       showPositionTone(out,net?.pnl);
       if(q.preview&&validTarget(price)&&q.price!==price){q.price=price;q.preview.applyOptions({price});}
     }
@@ -1353,18 +1430,18 @@
       }else{const key=q.kind==='take'?'takes':'stops';positionData[key]=positionData[key].filter(t=>t.id!==q.id);}
       const saved=writePosition(positionSymbol,positionData);closePositionQuickEditor();syncPositionLines();renderPosition();if(!saved)quickMessage('브라우저 저장소에 저장하지 못했습니다.');
     };
-    function quoteFromCandles(candles,tf){
+    function quoteFromCandles(candles,tf,symbol=positionSymbol){
       if(!Array.isArray(candles))return null;
       let latest=null;
       for(const row of candles){
         if(!row||!Number.isFinite(row.close)||row.close<=0)continue;
         let day,label,order;
         if(tf==='1d'&&typeof row.time==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(row.time)){
-          day=row.time;label=day;order=Date.parse(day+'T00:00:00+09:00');
+          day=row.time;label=day;order=marketMidnight(day,symbol);
         }else if(tf==='5m'&&typeof row.time==='number'&&Number.isFinite(row.time)){
           const t=new Date(row.time*1000);if(!Number.isFinite(t.getTime()))continue;
-          const kst=new Date(t.getTime()+9*3600000).toISOString();
-          day=kst.slice(0,10);label=day+' '+kst.slice(11,16);order=t.getTime();
+          const parts=marketDateParts(t.getTime(),symbol);
+          day=parts.day;label=day+' '+parts.clock+(isUS(symbol)?' ET':'');order=t.getTime();
         }else continue;
         if(!Number.isFinite(order))continue;
         const q={price:row.close,day,label,order};
@@ -1381,7 +1458,7 @@
       closePositionQuickEditor();quickMessage('');cancelPositionPick(false);positionSymbol=symbol;positionData=readPosition(symbol);positionQuote=null;syncPositionLines();renderPosition();
       const request=++positionQuoteRequest;
       for(const tf of ['1d','5m'])if(tf!==visibleTf)fetchChartCandles(symbol,tf).then(data=>{
-        if(request===positionQuoteRequest)takePositionQuote(quoteFromCandles(data,tf),symbol);
+        if(request===positionQuoteRequest)takePositionQuote(quoteFromCandles(data,tf,symbol),symbol);
       }).catch(()=>{});
     }
     function posTargetList(kind){return posEl(kind==='takes'?'positionTakes':'positionStops');}
@@ -1421,26 +1498,32 @@
     function renderPositionPreview(){
       updateTargetTotals();const price=Number(posEl('positionPrice').value),quantity=Number(posEl('positionQty').value);
       const m=positionMath(price,quantity,positionQuote?.price);
-      posEl('positionCostPreview').textContent=Number.isFinite(m?.cost)?positionFormat(m.cost)+'원':'—';
-      posEl('positionValuePreview').textContent=Number.isFinite(m?.value)?positionFormat(m.value)+'원':'—';
+      posEl('positionCostPreview').textContent=Number.isFinite(m?.cost)?positionFormat(m.cost)+moneyUnit(positionSymbol):'—';
+      posEl('positionValuePreview').textContent=Number.isFinite(m?.value)?positionFormat(m.value)+moneyUnit(positionSymbol):'—';
       const gain=posEl('positionProfitPreview');
-      gain.textContent=Number.isFinite(m?.pnl)?positionSigned(m.pnl)+'원 ('+positionSigned(m.rate)+'%)':'—';showPositionTone(gain,m?.pnl);
+      gain.textContent=Number.isFinite(m?.pnl)?positionSigned(m.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(m.rate)+'%)':'—';showPositionTone(gain,m?.pnl);
       const draft=readPositionDraft(),net=hasPositionFees(draft)?positionNet(m,draft):null,n=posEl('positionNetPreview');
       for(const kind of ['takes','stops'])for(const row of posTargetList(kind).children){
         const p=targetProjection(draft,Number(row.querySelector('.target-price').value),Number(row.querySelector('.target-qty').value));
-        const out=row.querySelector('.position-target-projection');out.textContent=p?'예상 순손익 '+positionSigned(p.pnl)+'원 ('+positionSigned(p.rate)+'%)':'예상 순손익 —';showPositionTone(out,p?.pnl);
+        const out=row.querySelector('.position-target-projection');out.textContent=p?(isUS(positionSymbol)&&!hasPositionFees(draft)?'비용 전 손익 ':'예상 순손익 ')+positionSigned(p.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(p.rate)+'%)':'예상 순손익 —';showPositionTone(out,p?.pnl);
       }
-      n.textContent=net?positionSigned(net.pnl)+'원 ('+positionSigned(net.rate)+'%)':'비율 미설정';showPositionTone(n,net?.pnl);
+      n.textContent=net?positionSigned(net.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(net.rate)+'%)':'비율 미설정';showPositionTone(n,net?.pnl);
     }
     posEl('positionEdit').onclick=()=>{
       if(!positionSymbol)return;
       closePositionQuickEditor();cancelPositionPick(false);
       posEl('positionTitle').textContent='진입가 설정 · '+(symbolSelect.selectedOptions[0]?.textContent||positionSymbol);
       posEl('positionPrice').value=positionData?.price??'';
+      const us=isUS(positionSymbol);
+      posEl('positionPriceLabel').textContent='진입가 (1주당 '+(us?'USD':'원')+')';
+      posEl('positionPrice').placeholder=us?'예: 150.25':'예: 70000';
+      posEl('positionKRX').parentElement.style.display=us?'none':'';
+      posEl('positionFeeNote').textContent=us?'미국 주식: 실제 수수료·세율을 직접 입력하세요. 기본값 0은 미설정이며 별도 세금·환율·환전비용은 계산하지 않습니다.':'일반 국내 주식 기준: KRX 0.015%, NXT 0.0145%, 매도세 0.20%. 우대 수수료·ETF·기타 세금은 직접 확인 및 조정하세요.';
+      const defaultFees=us?{buyFee:0,sellFee:0,sellTax:0}:defaultPositionFees;
       posEl('positionQty').value=positionData?.quantity??'';
       posEl('positionShowEntry').checked=positionData?.showEntry!==false;
       for(const kind of ['takes','stops']){posTargetList(kind).replaceChildren();for(const target of positionData?.[kind]||[])addPositionTarget(kind,target);}
-      for(const [id,key] of [['positionBuyFee','buyFee'],['positionSellFee','sellFee'],['positionSellTax','sellTax']])posEl(id).value=positionData?.[key]??defaultPositionFees[key];
+      for(const [id,key] of [['positionBuyFee','buyFee'],['positionSellFee','sellFee'],['positionSellTax','sellTax']])posEl(id).value=positionData?.[key]??defaultFees[key];
       posEl('positionError').hidden=true;renderPositionPreview();positionDialog.showModal();
     };
     posEl('positionClose').onclick=()=>positionDialog.close();
@@ -1517,17 +1600,23 @@
     async function loadChartData(symbol, tf) {
       if (!symbol) return;
       closePositionQuickEditor();cancelPositionDrag(false);cancelPositionPick(false);persistLastChart(symbol,tf);setPositionSymbol(symbol,tf);
+      candleSeries.applyOptions({priceFormat:{type:'price',precision:2,minMove:0.01}});
+      document.getElementById('symbolStatus').textContent=(isUS(symbol)?'미국 · USD · ET':'국내 · KRW')+' · '+symbolMeta.size+'개 종목';
       drawingTools.clearContext();
       const id = ++requestId;
       const isIntraday = ['5m', '15m', '60m', '4h'].includes(tf);
       chart.applyOptions({
-        timeScale: { timeVisible: isIntraday },
+        timeScale: { timeVisible: isIntraday, tickMarkFormatter: (time,type)=>{
+          if(!isUS(symbol)||typeof time!=='number')return null;
+          const p=marketDateParts(time*1000,symbol);
+          return type===0?p.day.slice(0,4):type===1?p.day.slice(5,7)+'월':type===2?p.day.slice(5):p.clock;
+        } },
       });
 
       try {
         const data = await fetchChartCandles(symbol,tf);
         if (id !== requestId) return;
-        if(tf==='1d'||tf==='5m')takePositionQuote(quoteFromCandles(data,tf),symbol);
+        if(tf==='1d'||tf==='5m')takePositionQuote(quoteFromCandles(data,tf,symbol),symbol);
 
         currentData = data;
         vpResetRange();
@@ -1555,7 +1644,7 @@
         candleSeries.setData([]);
         applyIndicators();
         vpSchedule();
-        alert(err.message);
+        alert(isUS(symbol)?err.message+'\n운영 권한에서 해당 미국 종목을 먼저 수집하세요.':err.message);
       }
     }
 
@@ -1652,8 +1741,11 @@
         const symbols = await res.json();
         if (!Array.isArray(symbols)) throw new Error('symbols.json 배열 형식 오류');
         const seen = new Set();
-        const valid = symbols.filter(s => s && typeof s.code === 'string' && /^[A-Za-z0-9._-]+$/.test(s.code) && typeof s.name === 'string' && s.name.trim() && !seen.has(s.code) && seen.add(s.code));
-        symbolSelect.replaceChildren(...valid.map(s => new Option(`${s.name} (${s.code})`,s.code)));
+        const valid = symbols.filter(s=>s&&typeof s.code==='string'&&typeof s.name==='string'&&s.name.trim())
+          .map(s=>({...s,market:String(s.market||'KR').toUpperCase()}))
+          .filter(s=>(s.market==='KR'?/^\d{6}$/.test(s.code):s.market==='US'&&s.code.length<=10&&/^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)?$/.test(s.code))&&!seen.has(s.code)&&seen.add(s.code));
+        symbolMeta.clear();for(const row of valid)symbolMeta.set(row.code,row);
+        symbolSelect.replaceChildren(...groupedSymbols(valid));
         if (!valid.length) throw new Error('등록된 종목이 없습니다.');
         if(valid.some(s=>s.code===lastChart.symbol))symbolSelect.value=lastChart.symbol;
         symbolSelect.disabled = false;
@@ -2241,7 +2333,7 @@
       const frames=['5m','15m','60m','4h','1d','1w','1M','1y'];
       const frameSeconds={'5m':300,'15m':900,'60m':3600,'4h':14400,'1d':86400,'1w':604800,'1M':2629800,'1y':31557600};
       const intraday=tf=>['5m','15m','60m','4h'].includes(tf);
-      function epochOf(time){return typeof time==='number'?time:typeof time==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(time)?Date.parse(time+'T00:00:00+09:00')/1000:NaN;}
+      function epochOf(time){return typeof time==='number'?time:typeof time==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(time)?marketMidnight(time)/1000:NaN;}
       const validPoint=p=>p&&Number.isFinite(epochOf(p.time))&&Number.isFinite(p.offset)&&Number.isFinite(p.price);
       let chartEpochs=[],chartTimeIndex=new Map();
       const sessionShared=new Map(),sessionSharing=new Map();
