@@ -49,14 +49,38 @@ def _pick(row: dict, keys: list[str], default=None):
 
 
 class KiwoomApiError(RuntimeError):
-    def __init__(self, api_id, code):
-        # Only expose a bounded numeric code, never raw response or credentials.
+    def __init__(self, api_id, code, return_msg=""):
+        # Never log the raw server message, which may contain personal info.
         safe_code = str(code)
         if not re.fullmatch(r"-?[0-9]{1,10}", safe_code):
             safe_code = "UNKNOWN"
+        msg = str(return_msg or "")[:4096]
+        detail = re.search(r"\[\s*(\d{3,5})\s*:|\bCODE\s*=\s*(\d{3,5})\b|\bRC(\d{3,5})\b|\[(\d{3,5})\]", msg, re.I)
+        embedded = next((part for part in detail.groups() if part), "") if detail else ""
         self.api_id = api_id
         self.code = safe_code
-        super().__init__(f"Kiwoom API {api_id} return_code={safe_code}")
+        self.detail_code = embedded or safe_code
+        hints = {
+            "1901": "종목/시장 정보 확인", "1902": "종목/시장 정보 확인", "1903": "종목/시장 정보 확인",
+            "1504": "API ID/요청 주소 확인", "8104": "모의투자 미지원 API",
+            "8030": "실전/모의 키 불일치", "8031": "실전/모의 토큰 불일치",
+            "8005": "토큰 유효성 확인", "8010": "API 요청 IP 확인",
+            "1700": "요청 한도 확인", "1701": "요청 한도 확인", "1702": "요청 한도 확인",
+        }
+        hint = hints.get(self.detail_code)
+        if not hint:
+            for needle, label in (
+                ("모의투자", "모의투자 관련"), ("권한", "조회 권한 관련"),
+                ("거래소", "거래소 관련"), ("종목", "종목 관련"),
+                ("파라미터", "요청 파라미터 관련"), ("토큰", "토큰 관련"),
+                ("조회 내역", "조회 데이터 없음"), ("서비스", "서비스 처리 관련"),
+            ):
+                if needle in msg:
+                    hint = label
+                    break
+        super().__init__(f"Kiwoom API {api_id} return_code={safe_code} detail_code={self.detail_code}"
+                         + (f" ({hint})" if hint else " (상세 분류 없음)"))
+
 
 def diagnostic_error(exc):
     if isinstance(exc, KiwoomApiError):
@@ -145,7 +169,7 @@ class KiwoomMockClient:
             data = res.json()
 
             if str(data.get("return_code", 0)) != "0":
-                raise KiwoomApiError(api_id, data.get("return_code"))
+                raise KiwoomApiError(api_id, data.get("return_code"), data.get("return_msg"))
             chunk = data.get(list_key)
             if not isinstance(chunk, list) or not chunk:
                 if path == "/api/us/chart":
@@ -367,16 +391,35 @@ def sync_us_for_symbol(client, code, exchange):
     pending = {}
     requests_ok = 0
     errors = []
+    resolved_exchange = exchange
+    exchange_confirmed = False
+    def fetch_with_market_retry(fetcher, *args):
+        nonlocal resolved_exchange, exchange_confirmed
+        try:
+            result = fetcher(client, code, resolved_exchange, *args)
+        except KiwoomApiError as exc:
+            current = stock_us.exchange_code(resolved_exchange)
+            if code != "SOXL" or exchange_confirmed or current not in ("NA", "NY") or exc.detail_code not in ("1901", "1902", "1903"):
+                raise
+            alternate = "NYSE" if current == "NA" else "AMEX"
+            print(f"[US {code}] {diagnostic_error(exc)}; 거래소 후보 {stock_us.exchange_code(alternate)} 재조회")
+            result = fetcher(client, code, alternate, *args)
+            if result:
+                resolved_exchange = alternate
+                print(f"[US {code}] 조회 성공 exchange={stock_us.exchange_code(alternate)}")
+        if result:
+            exchange_confirmed = True
+        return result
     for tf in ("1d", "5m", "15m", "60m"):
         path = DATA_DIR / f"{code}_{tf}.json"
         existing = _load_json(path)
         try:
             if tf == "1d":
                 start = (datetime.fromisoformat(existing[-1]["time"]).date()+timedelta(days=1)).isoformat() if existing else DEFAULT_DAILY_START
-                new = stock_us.fetch_daily(client,code,exchange,start,end) if start <= end else []
+                new = fetch_with_market_retry(stock_us.fetch_daily,start,end) if start <= end else []
             else:
                 start = existing[-1]["time"] if existing else 0
-                new = stock_us.fetch_minute(client,code,exchange,int(tf[:-1]),start,end_ts) if start < end_ts else []
+                new = fetch_with_market_retry(stock_us.fetch_minute,int(tf[:-1]),start,end_ts) if start < end_ts else []
             if not existing and not new:
                 raise RuntimeError("신규 데이터가 없습니다. API 이용 권한·종목·거래소 확인")
             merged = {r["time"]:r for r in existing}
