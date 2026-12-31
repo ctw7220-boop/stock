@@ -211,10 +211,11 @@
 #drawDialog [hidden]{display:none!important}
 #drawMoveSurface{overflow:hidden}
 .draw-line-hit{position:absolute;transform-origin:0 50%;pointer-events:auto;touch-action:none;cursor:grab}
-#indicatorToolRow{display:flex;align-items:center;gap:6px;flex:1 1 290px;min-width:0;max-width:100%}
-#activeIndicatorStrip{display:flex;align-items:center;gap:4px;flex:1 1 0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;white-space:nowrap}
+#indicatorToolRow{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;flex:1 1 220px;min-width:0;max-width:100%}
+#activeIndicatorStrip{display:flex;flex-wrap:nowrap;align-items:center;gap:4px;flex:1 1 0;min-width:0;max-width:100%;width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;white-space:nowrap;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+#activeIndicatorStrip.dragging,#activeIndicatorStrip.dragging button{cursor:grabbing}
 #activeIndicatorStrip[hidden]{display:none!important}
-#activeIndicatorStrip button{flex:0 0 auto;background:#20242f;color:#dce9ff;border:1px solid #454b5b;border-radius:5px;padding:6px 8px;min-height:30px;font-size:12px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+#activeIndicatorStrip button{flex:0 0 auto;background:#20242f;color:#dce9ff;border:1px solid #454b5b;border-radius:5px;padding:6px 8px;min-height:30px;font-size:12px;cursor:pointer;white-space:nowrap;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 #activeIndicatorStrip button:hover{background:#363c4e}
 #activeIndicatorStrip button .ind-x{color:#c4cbd8;font-size:15px;margin-left:4px}
 #indicatorToolRow #indWrapper,#indicatorToolRow #drawWrapper{flex:0 0 auto}
@@ -1075,6 +1076,34 @@
     indCheckboxes.forEach(cb=>cb.addEventListener('change',applyStyles));applyStyles();
     const osc={};
     const indicatorStrip=document.getElementById('activeIndicatorStrip');let dismissFrame=0;
+    // Drag the chip strip, never activate a remove button after a horizontal gesture.
+    let indicatorDrag=null,indicatorDragClick=false;
+    indicatorStrip.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      indicatorDragClick=false;
+      indicatorDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:indicatorStrip.scrollLeft,moved:false};
+    });
+    window.addEventListener('pointermove',e=>{
+      const g=indicatorDrag;if(!g||e.pointerId!==g.id)return;
+      const dx=e.clientX-g.x,dy=e.clientY-g.y;
+      if(!g.moved){
+        if(Math.abs(dx)<5||Math.abs(dx)<Math.abs(dy))return;
+        g.moved=true;indicatorDragClick=true;indicatorStrip.classList.add('dragging');
+        try{indicatorStrip.setPointerCapture(e.pointerId);}catch{}
+      }
+      if(e.cancelable)e.preventDefault();indicatorStrip.scrollLeft=g.left-dx;
+    },{passive:false});
+    function endIndicatorDrag(e){
+      const g=indicatorDrag;if(!g||e.pointerId!==g.id)return;
+      indicatorDrag=null;indicatorStrip.classList.remove('dragging');
+      if(g.moved){indicatorDragClick=true;try{if(indicatorStrip.hasPointerCapture(e.pointerId))indicatorStrip.releasePointerCapture(e.pointerId);}catch{}}
+    }
+    window.addEventListener('pointerup',endIndicatorDrag);
+    window.addEventListener('pointercancel',endIndicatorDrag);
+    indicatorStrip.addEventListener('lostpointercapture',e=>{if(e.target===indicatorStrip)endIndicatorDrag(e);});
+    indicatorStrip.addEventListener('click',e=>{
+      if(indicatorDragClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();indicatorDragClick=false;}
+    },true);
     function scheduleIndicatorDismiss(){if(dismissFrame)return;dismissFrame=requestAnimationFrame(()=>{dismissFrame=0;layoutIndicatorDismiss();});}
     function layoutIndicatorDismiss(){
       const keys=[...activeIndicators];
@@ -1082,7 +1111,7 @@
       const signature=keys.map(k=>k+':'+shortLabel(k)).join('|');
       indicatorStrip.hidden=!keys.length;
       if(indicatorStrip.dataset.keys===signature)return;
-      indicatorStrip.dataset.keys=signature;indicatorStrip.replaceChildren();
+      const previousScroll=indicatorStrip.scrollLeft;indicatorStrip.dataset.keys=signature;indicatorStrip.replaceChildren();
       for(const k of keys){
         const b=document.createElement('button');b.type='button';b.textContent=shortLabel(k);
         const x=document.createElement('span');x.className='ind-x';x.textContent='×';x.setAttribute('aria-hidden','true');b.append(x);
@@ -1090,6 +1119,7 @@
         b.onclick=e=>{e.stopPropagation();const cb=[...indCheckboxes].find(c=>c.value===k);if(cb&&cb.checked){cb.checked=false;cb.dispatchEvent(new Event('change',{bubbles:true}));layoutIndicatorDismiss();}};
         indicatorStrip.append(b);
       }
+      indicatorStrip.scrollLeft=previousScroll;
     }
     let paneFrame=0;
     function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();scheduleIndicatorDismiss();});}
@@ -1180,6 +1210,16 @@
         cancel();key=shapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(tf);
         const raw=get(key,[]);
         shapes=Array.isArray(raw)?raw.filter(s=>s&&names[s.type]&&typeof s.id==='string'&&validPoint(s.a)&&validPoint(s.b)).slice(0,200).map(s=>({id:s.id,type:s.type,a:s.a,b:s.b,style:style(s.type,s.style),...(s.type==='longEllipse'&&s.rot&&[s.rot.c,s.rot.u,s.rot.v].every(validPoint)?{rot:s.rot}:{})})):[];
+        let adjusted=false;
+        for(const shape of shapes)if(shape.type==='vline'){
+          const i=currentData.findIndex(c=>c.time===shape.a.time);
+          if(i>=0){
+            const j=Math.max(0,Math.min(currentData.length-1,Math.round(i+shape.a.offset)));
+            const a={...shape.a,time:currentData[j].time,offset:0};
+            if(shape.a.time!==a.time||shape.a.offset!==0||shape.b.time!==a.time||shape.b.offset!==0){shape.a={...a};shape.b={...a};adjusted=true;}
+          }
+        }
+        if(adjusted)save();
         selectedId='';syncControls();
       }
       function barSpacing(){
@@ -1208,16 +1248,36 @@
         if(base===null||!Number.isFinite(base))return null;
         return {time,offset:(x-base)/spacing,price};
       }
+      function nearestCandle(x){
+        const l=ts.coordinateToLogical(x);if(!Number.isFinite(l)||!currentData.length)return null;
+        const i=Math.max(0,Math.min(currentData.length-1,Math.round(l)));
+        const bar=currentData[i],center=ts.timeToCoordinate(bar.time);
+        return Number.isFinite(center)?{bar,center,i}:null;
+      }
+      function closestCandlePrice(bar,y,fields){
+        let result=null,best=Infinity;
+        for(const field of fields){
+          const price=bar[field];if(!Number.isFinite(price))continue;
+          const yy=candleSeries.priceToCoordinate(price);
+          if(Number.isFinite(yy)&&Math.abs(yy-y)<best){best=Math.abs(yy-y);result={price,distance:best};}
+        }
+        return result;
+      }
       function toolAnchor(x,y,type,o){
         const p=anchorAt(x,y);if(!p)return null;
-        if(type==='cycle'||(type==='trend'&&o?.snap!=='none')){
-          const l=ts.coordinateToLogical(x);if(!Number.isFinite(l))return p;
-          const i=Math.max(0,Math.min(currentData.length-1,Math.round(l))),bar=currentData[i];
-          p.time=bar.time;p.offset=0;
+        if(type==='vline'||type==='cycle'||(type==='trend'&&o?.snap!=='none')){
+          const q=nearestCandle(x);if(!q)return p;
+          p.time=q.bar.time;p.offset=0;
           if(type==='trend'){
-            const candidates=(o?.snap==='nearest'?['open','high','low','close']:[o?.snap]).map(k=>bar[k]).filter(Number.isFinite);
-            let best=Infinity;
-            for(const price of candidates){const yy=candleSeries.priceToCoordinate(price);if(Number.isFinite(yy)&&Math.abs(yy-y)<best){best=Math.abs(yy-y);p.price=price;}}
+            const hit=closestCandlePrice(q.bar,y,o?.snap==='nearest'?['open','high','low','close']:[o?.snap]);
+            if(hit)p.price=hit.price;
+          }
+        }else if(type==='hline'){
+          const q=nearestCandle(x),tol=mobileLayout.matches?12:8;
+          // Horizontal lines snap only when both the candle and an OHLC price are close in pixels.
+          if(q&&Math.abs(q.center-x)<=Math.max(tol,barSpacing()*.45+3)){
+            const hit=closestCandlePrice(q.bar,y,['open','high','low','close']);
+            if(hit&&hit.distance<=tol)p.price=hit.price;
           }
         }
         return p;
@@ -1323,8 +1383,8 @@
         return {l:Math.max(0,Math.min(...g.list.flatMap(q=>[q.x,q.X]))),r:Math.min(w,Math.max(...g.list.flatMap(q=>[q.x,q.X]))),t:Math.max(0,Math.min(...g.list.flatMap(q=>[q.y,q.Y]))),b:Math.min(h,Math.max(...g.list.flatMap(q=>[q.y,q.Y])))};
       }
       function drawLines(s,w,h){
-        const o=s.style,g=s.lines,selected=s.id===selectedId;
-        ctx.globalAlpha=selected?Math.min(1,o.lineOpacity/100+.25):o.lineOpacity/100;ctx.strokeStyle=o.line;ctx.lineWidth=o.width+(selected?1.5:0);ctx.setLineDash(o.dash==='dash'?[9,6]:o.dash==='dot'?[2,4]:[]);
+        const o=s.style,g=s.lines;
+        ctx.globalAlpha=o.lineOpacity/100;ctx.strokeStyle=o.line;ctx.lineWidth=o.width;ctx.setLineDash(o.dash==='dash'?[9,6]:o.dash==='dot'?[2,4]:[]);
         ctx.beginPath();for(const q of g.list){ctx.moveTo(q.x,q.y);ctx.lineTo(q.X,q.Y);}ctx.stroke();
         ctx.setLineDash([]);ctx.font=(mobileLayout.matches?12:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
         for(const q of g.list){
@@ -1501,9 +1561,19 @@
           const p=screenPoint(g.a),q=screenPoint(g.b);if(!p||!q)return;
           let a,b;
           if(g.edge==='move'){
-            const mx=s.type==='hline'?0:s.type==='cycle'||s.type==='vline'?Math.round(dx/barSpacing())*barSpacing():dx;
-            const my=s.type==='vline'||s.type==='cycle'?0:dy;
-            a=anchorAt(p.x+mx,p.y+my);b=anchorAt(q.x+mx,q.y+my);
+            if(s.type==='vline'){
+              a=b=toolAnchor(p.x+dx,p.y,'vline',s.style);
+            }else if(s.type==='hline'){
+              if(Math.abs(dy)<.01){a=g.a;b=g.b;}
+              else{
+                const cr=chartContainer.getBoundingClientRect();
+                a=b=toolAnchor(e.clientX-cr.left,p.y+dy,'hline',s.style);
+              }
+            }else{
+              const mx=s.type==='cycle'?Math.round(dx/barSpacing())*barSpacing():dx;
+              const my=s.type==='cycle'?0:dy;
+              a=anchorAt(p.x+mx,p.y+my);b=anchorAt(q.x+mx,q.y+my);
+            }
           }else{
             const first=g.edge==='a',old=first?p:q;
             const next=toolAnchor(Math.max(0,Math.min(w-1,old.x+dx)),Math.max(0,Math.min(h-1,old.y+dy)),s.type,s.style);
@@ -1576,7 +1646,13 @@
           }}
         }
         const dup={id:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),type:source.type,style:{...source.style}};
-        if(source.rot){
+        if(source.type==='vline'){
+          const a=screenPoint(source.a);if(!a)return;
+          let target=toolAnchor(a.x+dx,a.y,'vline',source.style);
+          if(target?.time===source.a.time)target=toolAnchor(a.x-dx,a.y,'vline',source.style);
+          if(!target||target.time===source.a.time)return;
+          dup.a={...target};dup.b={...target};
+        }else if(source.rot){
           const g=ellipseGeometry(source);if(!g)return;
           if(!setEllipseGeometry(dup,{c:{x:g.c.x+dx,y:g.c.y+dy},u:g.u,v:g.v}))return;
         }else{
