@@ -2164,6 +2164,21 @@
     function defaultBBPreset(id='bb-default',slot=0){
       const c={...defaults.bb,id,enabled:true};for(const [i,[part]] of bbParts.entries())c[part+'Color']=bbPalettes[slot%bbPalettes.length][i];return c;
     }
+    // Add another deviation band with the same calculation period as the base band.
+    function nextBBMultiplier(presets){
+      const base=presets[0],used=new Set(presets.filter(c=>c.period===base.period).map(c=>Math.round(c.mult*10)));
+      const start=Math.round(base.mult*10);
+      // Prefer +1 deviations, wrapping at 10; fall back to tenths if necessary.
+      for(let step=1;step<=10;step++){
+        const candidate=((start-1+10*step)%100)+1;
+        if(!used.has(candidate))return candidate/10;
+      }
+      for(let step=1;step<=100;step++){
+        const candidate=((start-1+step)%100)+1;
+        if(!used.has(candidate))return candidate/10;
+      }
+      return base.mult;
+    }
     function cleanBBPreset(raw,idx){
       const base=defaultBBPreset('bb-'+idx,idx);if(!raw||typeof raw!=='object')return base;
       const out={...base};
@@ -2471,8 +2486,9 @@
     bbPickerAdd.onclick=()=>{
       if(bbPresets.length>=bbMax)return;
       const id=globalThis.crypto?.randomUUID?.()||'bb-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-      const next=defaultBBPreset(id,bbPresets.length),used=new Set(bbPresets.filter(x=>x.mult===2).map(x=>x.period));
-      next.period=[40,50,10,60,100,200,5,30,80,120,150,400].find(p=>!used.has(p))||20;
+      const next=defaultBBPreset(id,bbPresets.length);
+      next.period=bbPresets[0].period;
+      next.mult=nextBBMultiplier(bbPresets);
       next.enabled=true;bbPresets.push(next);commitBBPicker();
     };
     function refreshBBPicker(){
@@ -2633,8 +2649,8 @@
       toggle('미확정 신호 (점선)','divPending');
       field('분석 기준','divSource','number',null,null,null,[[0,'자동 (표시 중인 값)'],[1,'지표 원래 값'],[2,'신호선'],[3,'히스토그램']]);
       toggle('메인 차트 연결선','divPrice');toggle('하단 지표 연결선','divPane');toggle('신호 화살표','divArrows');
-      field('고점·저점 확인 기간 (봉)','divPivot','number',2,30,1);
-      field('최근 탐색 범위 (봉)','divLookback','number',20,3000,1);
+      field('고점·저점 확인 기간 (봉)','divPivot','range',2,30,1);
+      field('최근 탐색 범위 (봉)','divLookback','range',20,3000,1);
       field('상승 신호 색상','divBullColor','color');field('하락 신호 색상','divBearColor','color');
       field('다이버전스 선 두께','divWidth','number',1,4,1);
       field('다이버전스 선 스타일','divStyle','number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);
@@ -3150,7 +3166,8 @@
       }
       function channelSegment(a,b,c,ratio,w,h,extend){
         const g=channelBasis(a,b,c);if(!g||w<=0||h<=0)return null;
-        let l=Math.max(0,Math.min(a.x,b.x,c.x)),r=Math.min(w,extend?w:Math.max(a.x,b.x,c.x));
+        // Fibonacci channel always extends left to the plot edge; right extension remains optional.
+        let l=0,r=Math.min(w,extend?w:Math.max(a.x,b.x,c.x));
         if(l>r)return null;
         const y=x=>a.y+(x-a.x)*g.slope+g.offset*ratio;
         if(Math.abs(g.slope)<1e-12){if(y(l)<0||y(l)>h)return null;}
@@ -3608,6 +3625,7 @@
       fibAddLevel.onclick=()=>addFibLevel('',true);
       function showDrawingOptions(type){
         el('drawPricesRow').firstChild.textContent=type==='fibChannel'?'우측 끝 가격 표시 ':'가격 표시 ';
+        el('drawExtendRow').firstChild.textContent=type==='fibChannel'?'오른쪽 연장 (왼쪽 기본) ':'오른쪽 연장 ';
 
         for(const [id,show] of Object.entries({drawSnapRow:type==='trend',drawCycleRow:type==='cycle',drawLevelsRow:isFib(type),drawExtendRow:isFib(type),drawPricesRow:isFib(type)})){const row=el(id);row.hidden=!show;const input=row.querySelector?.('input,select');if(input)input.disabled=!show;}
         if(!isFib(type))fibLevelList.replaceChildren();
