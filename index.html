@@ -207,10 +207,10 @@
 #drawMenu .ind-row{min-height:34px}
 #drawMenu .draw-choice{appearance:none;display:flex;gap:10px;align-items:center;justify-content:flex-start;flex:1;text-align:left;background:transparent;color:#e0e5ee;border:0;font-size:14px;padding:8px;cursor:pointer;border-radius:5px;min-height:36px}
 #drawMenu .draw-choice:hover{background:#363c4e}
-#drawMenu .draw-choice.secondary{color:#aab4c8}
 .draw-icon{display:inline-block;width:20px;height:14px;border:2px solid currentColor;box-sizing:border-box}
 .draw-icon.ellipse{border-radius:50%}
 .draw-icon.long{width:26px;height:9px}
+.draw-icon.ellipse.long{width:26px;height:9px;transform:rotate(-35deg)}
 .draw-resize{position:absolute;z-index:24;width:28px;height:28px;padding:0;border:0;background:transparent;transform:translate(-50%,-50%);touch-action:none;cursor:grab}
 .draw-resize::after{content:"";display:block;position:absolute;inset:9px;border:1px solid #dce9ff;background:#2962ff;border-radius:2px;pointer-events:none}
 .draw-resize[hidden],#drawSelectionBar[hidden],#drawMoveSurface[hidden],#drawRotate[hidden]{display:none!important}
@@ -222,8 +222,7 @@
 #drawSelectionBar{position:absolute;z-index:25;display:flex;flex-wrap:wrap;align-items:center;gap:3px;background:#20242ff5;border:1px solid #454b5b;border-radius:7px;padding:3px;box-shadow:0 3px 10px #0005;max-width:100%;box-sizing:border-box}
 #drawSelectionBar button{background:#363c4e;color:#fff;border:0;border-radius:4px;padding:7px 8px;font-size:13px;min-height:32px;white-space:nowrap;cursor:pointer;touch-action:none}
 #drawSelectionBar button.delete{background:#8a303b}
-#drawSelectionBar button.move{cursor:grab}
-#drawSelectionBar button.move:active,.draw-resize:active{cursor:grabbing}
+.draw-resize:active{cursor:grabbing}
 @media(max-width:900px) and (pointer:coarse),(max-width:700px){
  .draw-resize{width:34px;height:34px}.draw-resize::after{inset:11px}
  #drawSelectionBar button{min-height:39px;font-size:14px;padding:6px 8px}
@@ -339,7 +338,6 @@
         <div class="ind-row"><button type="button" class="draw-choice" id="drawEllipse"><span class="draw-icon ellipse"></span>타원</button><button type="button" class="ind-gear" id="drawEllipseGear" aria-label="타원 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongRect"><span class="draw-icon rect long"></span>긴 사각형</button><button type="button" class="ind-gear" id="drawLongRectGear" aria-label="긴 사각형 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongEllipse"><span class="draw-icon ellipse long"></span>긴 타원</button><button type="button" class="ind-gear" id="drawLongEllipseGear" aria-label="긴 타원 기본 설정">⚙</button></div>
-        <div class="ind-row"><button type="button" class="draw-choice secondary" id="drawCancel">그리기 취소 / 차트 이동</button></div>
       </div>
     </div>
   </div>
@@ -1070,7 +1068,6 @@
       const defaults={rect:{line:'#f5c542',width:2,dash:'solid',fill:true,fillColor:'#f5c542',opacity:15,lineOpacity:100},ellipse:{line:'#39b9de',width:2,dash:'solid',fill:true,fillColor:'#39b9de',opacity:15,lineOpacity:100}};
       defaults.longRect={...defaults.rect};defaults.longEllipse={...defaults.ellipse};
       const names={rect:'사각형',ellipse:'타원',longRect:'긴 사각형',longEllipse:'긴 타원'};
-      const isLong=type=>type==='longRect'||type==='longEllipse';
       const isRect=type=>type==='rect'||type==='longRect';
       const shapesKey='stock_draw_shapes_v1:', styleKey='stock_draw_style_v1';
       const get=(key,fallback)=>{try{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};
@@ -1085,7 +1082,7 @@
       let key=null, shapes=[], selectedId='', mode='', first=null, preview=null, gesture=null, raf=0, previous='', editing=null, editDrag=null, chartTap=null, selectionLayoutStamp='';
       const selectionBar=document.createElement('div');selectionBar.id='drawSelectionBar';selectionBar.hidden=true;
       const makeAction=(label,cls,aria)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls||'';if(aria)b.setAttribute('aria-label',aria);selectionBar.append(b);return b;};
-      const moveButton=makeAction('↔ 이동','move','선택한 도형 이동'),styleButton=makeAction('설정','','선택한 도형 설정'),deleteButton=makeAction('삭제','delete','선택한 도형 삭제'),dismissButton=makeAction('✕','','도형 선택 해제');
+      const copyButton=makeAction('복사','','선택한 도형 복사'),styleButton=makeAction('설정','','선택한 도형 설정'),deleteButton=makeAction('삭제','delete','선택한 도형 삭제'),dismissButton=makeAction('✕','','도형 선택 해제');
       chartContainer.append(selectionBar);
       const moveSurface=document.createElement('div');moveSurface.id='drawMoveSurface';moveSurface.hidden=true;moveSurface.setAttribute('aria-label','선택 도형 본체 드래그 이동');chartContainer.append(moveSurface);
       const rotateButton=document.createElement('button');rotateButton.id='drawRotate';rotateButton.type='button';rotateButton.textContent='↻';rotateButton.hidden=true;rotateButton.setAttribute('aria-label','긴 타원 회전');rotateButton.title='긴 타원 회전';chartContainer.append(rotateButton);
@@ -1106,9 +1103,10 @@
       function updateMode(){
         surface.hidden=!mode;hint.hidden=!mode;
         toggle.classList.toggle('active',!!mode||menu.classList.contains('open'));
-        toggle.textContent=mode?names[mode]+' 그리기 ▾':'도구 선택 ▾';
-        hint.textContent=first?'끝 위치를 터치하세요 · 도구 메뉴에서 취소':'드래그하거나 시작점·끝점을 터치하세요';
-        el('drawCancel').disabled=!mode;
+        toggle.textContent=mode?names[mode]+' ×':'도구 선택 ▾';
+        toggle.title=mode?'선택 도구 종료':'도구 선택';
+        toggle.setAttribute('aria-label',mode?names[mode]+' 그리기 종료':'도구 선택');
+        hint.textContent=mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
         previous='';schedule();
       }
       function cancel(){if(editDrag)finishEdit(false);mode='';first=preview=gesture=null;chartTap=null;closeMenu();updateMode();}
@@ -1157,7 +1155,7 @@
       }
       function distance(a,b){const p=screenPoint(a),q=screenPoint(b);return p&&q?{w:Math.abs(p.x-q.x),h:Math.abs(p.y-q.y)}:{w:0,h:0};}
       function elongatedEnd(a,b){
-        if(!isLong(mode))return b;
+        if(mode!=='longRect')return b;
         const p=screenPoint(a),q=screenPoint(b),{h}=getPlot();if(!p||!q)return b;
         const width=Math.abs(q.x-p.x);if(width<3)return b;
         const height=Math.min(Math.max(5,Math.abs(q.y-p.y)),width/3);
@@ -1165,12 +1163,25 @@
         if(p.y+sign*height<0||p.y+sign*height>h-1)sign*=-1;
         return anchorAt(q.x,Math.min(h-1,Math.max(0,p.y+sign*height)))||b;
       }
+      function longEllipseGeometry(a,b){
+        const p=screenPoint(a),q=screenPoint(b);if(!p||!q)return null;
+        // The two selected points are the ends of the long axis, rather than corners of a bounding box.
+        const dx=(q.x-p.x)/2,dy=(q.y-p.y)/2;
+        if(Math.hypot(dx,dy)<4.5)return null;
+        return {c:{x:(p.x+q.x)/2,y:(p.y+q.y)/2},u:{x:dx,y:dy},v:{x:-dy/3,y:dx/3}};
+      }
       function complete(a,b){
-        b=elongatedEnd(a,b);
-        const d=distance(a,b);if(d.w<3||d.h<3){hint.textContent='가로·세로 영역이 있도록 끝점을 다시 선택하세요';return;}
         if(shapes.length>=200){cancel();alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-        shapes.push({id,type:mode,a,b,style:{...styles[mode]}});selectedId=id;save();cancel();syncControls();
+        const shape={id,type:mode,a,b,style:{...styles[mode]}};
+        if(mode==='longEllipse'){
+          const g=longEllipseGeometry(a,b);
+          if(!g||!setEllipseGeometry(shape,g)){hint.textContent='시작점과 끝점을 조금 더 멀리 선택하세요';return;}
+        }else{
+          shape.b=elongatedEnd(a,b);
+          const d=distance(a,shape.b);if(d.w<3||d.h<3){hint.textContent='가로·세로 영역이 있도록 끝점을 다시 선택하세요';return;}
+        }
+        shapes.push(shape);selectedId=id;save();cancel();syncControls();
       }
       function ellipseGeometry(s){
         if(!s||isRect(s.type))return null;
@@ -1203,7 +1214,12 @@
           if(s.rot){const g=ellipseGeometry(s);if(g){const r=ellipseBounds(g);visible.push({id:s.id,type:s.type,a:{x:r.l,y:r.t},b:{x:r.r,y:r.b},g,style:s.style});}}
           else{const a=screenPoint(s.a),b=screenPoint(s.b);if(a&&b)visible.push({id:s.id,type:s.type,a,b,style:s.style});}
         }
-        if(mode&&first&&preview){const a=screenPoint(first),b=screenPoint(elongatedEnd(first,preview));if(a&&b)visible.push({id:'preview',type:mode,a,b,style:styles[mode]});}
+        if(mode&&first&&preview){
+          if(mode==='longEllipse'){
+            const g=longEllipseGeometry(first,preview);
+            if(g){const r=ellipseBounds(g);visible.push({id:'preview',type:mode,a:{x:r.l,y:r.t},b:{x:r.r,y:r.b},g,style:styles[mode]});}
+          }else{const a=screenPoint(first),b=screenPoint(elongatedEnd(first,preview));if(a&&b)visible.push({id:'preview',type:mode,a,b,style:styles[mode]});}
+        }
         const stamp=JSON.stringify([cw,ch,selectedId,visible]);
         if(stamp!==previous&&ctx){
           previous=stamp;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();
@@ -1367,7 +1383,30 @@
         control.addEventListener('lostpointercapture',e=>{if(editDrag?.id===e.pointerId)finishEdit(false);});
       }
       for(const [edge,control] of Object.entries(resizeHandles))bindEdit(control,edge);
-      bindEdit(moveButton,'move');bindEdit(moveSurface,'move');bindEdit(rotateButton,'rotate');
+      bindEdit(moveSurface,'move');bindEdit(rotateButton,'rotate');
+      function copySelection(){
+        const source=activeShape();
+        if(!source||!key||mode||editDrag)return;
+        if(shapes.length>=200){alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
+        const r=bounds(source),{w,h}=getPlot();if(!r||w<2||h<2)return;
+        // Offset the copy from the original, choosing an inward direction near the plot edges.
+        const shift=(lo,hi,span)=>{
+          const d=hi+24<=span?24:lo-24>=0?-24:(lo+hi)/2<span/2?24:-24;
+          return Math.max(6-hi,Math.min(span-6-lo,d));
+        };
+        const dx=shift(r.l,r.r,w),dy=shift(r.t,r.b,h);
+        const dup={id:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),type:source.type,style:{...source.style}};
+        if(source.rot){
+          const g=ellipseGeometry(source);if(!g)return;
+          if(!setEllipseGeometry(dup,{c:{x:g.c.x+dx,y:g.c.y+dy},u:g.u,v:g.v}))return;
+        }else{
+          const a=screenPoint(source.a),b=screenPoint(source.b);if(!a||!b)return;
+          dup.a=anchorAt(a.x+dx,a.y+dy);dup.b=anchorAt(b.x+dx,b.y+dy);
+          if(!dup.a||!dup.b)return;
+        }
+        shapes.push(dup);selectedId=dup.id;save();syncControls();hideTooltip();
+      }
+      copyButton.onclick=copySelection;
       styleButton.onclick=()=>{const s=activeShape();if(s)openOptions(s.type,s);};
       function deleteSelection(){if(activeShape()){if(editDrag)finishEdit(false);shapes=shapes.filter(s=>s.id!==selectedId);selectedId='';save();syncControls();}}
       deleteButton.onclick=deleteSelection;
@@ -1409,14 +1448,13 @@
       el('drawOptionClose').onclick=()=>dialog.close();
       form.elements.opacity.oninput=()=>el('drawOpacityValue').textContent=form.elements.opacity.value+'%';
       form.elements.lineOpacity.oninput=()=>el('drawLineOpacityValue').textContent=form.elements.lineOpacity.value+'%';
-      toggle.addEventListener('click',e=>{e.stopPropagation();const open=menu.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));if(open){indMenu.classList.remove('open');indToggleBtn.classList.remove('active');menu.style.top=mobileLayout.matches?(Math.round(document.querySelector('.toolbar').getBoundingClientRect().bottom)+4)+'px':'';}toggle.classList.toggle('active',open||!!mode);});
+      toggle.addEventListener('click',e=>{e.stopPropagation();if(mode){cancel();return;}const open=menu.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));if(open){indMenu.classList.remove('open');indToggleBtn.classList.remove('active');menu.style.top=mobileLayout.matches?(Math.round(document.querySelector('.toolbar').getBoundingClientRect().bottom)+4)+'px':'';}toggle.classList.toggle('active',open||!!mode);});
       document.addEventListener('click',e=>{if(!wrapper.contains(e.target)){closeMenu();toggle.classList.toggle('active',!!mode);}});
       indToggleBtn.addEventListener('click',()=>{closeMenu();toggle.classList.toggle('active',!!mode);});
       el('drawRect').onclick=()=>setMode('rect');el('drawEllipse').onclick=()=>setMode('ellipse');
       el('drawLongRect').onclick=()=>setMode('longRect');el('drawLongEllipse').onclick=()=>setMode('longEllipse');
       el('drawRectGear').onclick=()=>openOptions('rect');el('drawEllipseGear').onclick=()=>openOptions('ellipse');
       el('drawLongRectGear').onclick=()=>openOptions('longRect');el('drawLongEllipseGear').onclick=()=>openOptions('longEllipse');
-      el('drawCancel').onclick=cancel;
       document.addEventListener('keydown',e=>{
         if(dialog.open||document.getElementById('indicatorDialog').open||e.target?.matches?.('input,textarea,select,[contenteditable]'))return;
         if(e.key==='Escape'){if(editDrag)finishEdit(false);else if(mode)cancel();else if(selectedId)pickShape('');}
