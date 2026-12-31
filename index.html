@@ -207,6 +207,12 @@
 #drawMenu .ind-row{min-height:34px}
 #drawMenu .draw-choice{appearance:none;display:flex;gap:10px;align-items:center;justify-content:flex-start;flex:1;text-align:left;background:transparent;color:#e0e5ee;border:0;font-size:14px;padding:8px;cursor:pointer;border-radius:5px;min-height:36px}
 #drawMenu .draw-choice:hover{background:#363c4e}
+#drawMenu .draw-clear-all{color:#ff9393}
+#drawMenu .draw-clear-all .draw-tool-icon{color:inherit}
+#drawMenu .draw-lock-state{margin-left:auto;font-size:12px;color:#aab4c8;white-space:nowrap}
+#drawMenu #drawLockAll[aria-pressed="true"]{background:#244278;color:#fff}
+#drawMenu #drawLockAll[aria-pressed="true"] .draw-lock-state{color:#bcd8ff}
+.draw-menu-separator{border-bottom:1px solid #454b5b;margin:4px 6px}
 .draw-tool-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;font-size:22px;line-height:1;color:#9bbbed}
 #drawDialog [hidden]{display:none!important}
 #drawMoveSurface{overflow:hidden}
@@ -355,6 +361,9 @@
     <div class="ind-wrapper" id="drawWrapper">
       <button type="button" class="ind-toggle-btn" id="drawToggle" aria-expanded="false" aria-controls="drawMenu">도구 선택 ▾</button>
       <div class="ind-menu" id="drawMenu">
+        <div class="ind-row draw-manage-row"><button type="button" class="draw-choice draw-clear-all" id="drawClearAll" disabled><span class="draw-tool-icon" aria-hidden="true">×</span>모두 삭제</button></div>
+        <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawLockAll" aria-pressed="false"><span class="draw-tool-icon" id="drawLockIcon" aria-hidden="true">🔓</span><span>전체 도형 고정</span><span id="drawLockState" class="draw-lock-state">꺼짐</span></button></div>
+        <div class="draw-menu-separator" aria-hidden="true"></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawRect"><span class="draw-icon rect"></span>사각형</button><button type="button" class="ind-gear" id="drawRectGear" aria-label="사각형 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawEllipse"><span class="draw-icon ellipse"></span>타원</button><button type="button" class="ind-gear" id="drawEllipseGear" aria-label="타원 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongRect"><span class="draw-icon rect long"></span>긴 사각형</button><button type="button" class="ind-gear" id="drawLongRectGear" aria-label="긴 사각형 기본 설정">⚙</button></div>
@@ -1151,7 +1160,7 @@
       const single=t=>t==='vline'||t==='hline';
       const ratios=(value,fallback=defaults.fib.levels)=>{const a=String(value??'').split(/[,;\s]+/).filter(Boolean).map(Number).filter(n=>Number.isFinite(n)&&Math.abs(n)<=1000);return a.length?[...new Set(a)].sort((a,b)=>a-b).slice(0,30).join(','):fallback;};
       const isRect=type=>type==='rect'||type==='longRect';
-      const shapesKey='stock_draw_shapes_v1:', styleKey='stock_draw_style_v1';
+      const shapesKey='stock_draw_shapes_v1:', styleKey='stock_draw_style_v1',lockKey='stock_draw_lock_v1';
       const get=(key,fallback)=>{try{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};
       const put=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{/* Drawing remains available during this page session. */}};
       const isColor=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
@@ -1164,6 +1173,7 @@
           ...(type==='fib'?{levels:ratios(v.levels),extend:typeof v.extend==='boolean'?v.extend:d.extend,prices:typeof v.prices==='boolean'?v.prices:d.prices}:{})};
       }
       let savedStyles=get(styleKey,{})||{}, styles=Object.fromEntries(Object.keys(names).map(k=>[k,style(k,savedStyles[k])]));
+      let locked=get(lockKey,false)===true;
       let key=null, shapes=[], selectedId='', mode='', first=null, preview=null, gesture=null, raf=0, previous='', editing=null, editDrag=null, chartTap=null, selectionLayoutStamp='';
       const selectionBar=document.createElement('div');selectionBar.id='drawSelectionBar';selectionBar.hidden=true;
       const makeAction=(label,cls,aria)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls||'';if(aria)b.setAttribute('aria-label',aria);selectionBar.append(b);return b;};
@@ -1176,27 +1186,52 @@
         const h=document.createElement('button');h.type='button';h.className='draw-resize';h.id='drawResize_'+edge;h.hidden=true;h.setAttribute('aria-label',label+' 크기 조절');h.style.cursor=edge+'-resize';chartContainer.append(h);resizeHandles[edge]=h;
       }
       const validPoint=p=>p&&((typeof p.time==='number'&&Number.isFinite(p.time))||typeof p.time==='string')&&Number.isFinite(p.offset)&&Number.isFinite(p.price);
-      const activeShape=()=>shapes.find(s=>s.id===selectedId);
+      const activeShape=()=>locked?undefined:shapes.find(s=>s.id===selectedId);
       const save=()=>{if(key)put(key,shapes);};
       const getPlot=()=>({w:Math.max(0,ts.width()),h:Math.max(0,chart.panes()[0]?.getHeight()||0)});
       function syncControls(){
         if(!activeShape())selectedId='';
-        for(const id of Object.values(ids))el('draw'+id).disabled=!key||!currentData.length;
+        for(const id of Object.values(ids)){
+          el('draw'+id).disabled=locked||!key||!currentData.length;
+          el('draw'+id+'Gear').disabled=locked;
+        }
+        el('drawClearAll').disabled=locked||!key||!shapes.length;
+        el('drawClearAll').title=locked?'전체 고정을 해제한 후 삭제할 수 있습니다.':'현재 종목·시간봉의 도형 모두 삭제';
+        el('drawLockAll').setAttribute('aria-pressed',String(locked));
+        el('drawLockIcon').textContent=locked?'🔒':'🔓';
+        el('drawLockState').textContent=locked?'켜짐':'꺼짐';
         previous='';schedule();
       }
       function closeMenu(){menu.classList.remove('open');toggle.setAttribute('aria-expanded','false');toggle.classList.toggle('active',!!mode);}
       function updateMode(){
         surface.hidden=!mode;hint.hidden=!mode;
         toggle.classList.toggle('active',!!mode||menu.classList.contains('open'));
-        toggle.textContent=mode?names[mode]+' ×':'도구 선택 ▾';
-        toggle.title=mode?'선택 도구 종료':'도구 선택';
-        toggle.setAttribute('aria-label',mode?names[mode]+' 그리기 종료':'도구 선택');
+        toggle.textContent=mode?names[mode]+' ×':locked?'도구 선택 🔒 ▾':'도구 선택 ▾';
+        toggle.title=mode?'선택 도구 종료':locked?'도구 선택 (전체 고정 켜짐)':'도구 선택';
+        toggle.setAttribute('aria-label',mode?names[mode]+' 그리기 종료':locked?'도구 선택, 전체 고정 켜짐':'도구 선택');
         hint.textContent=single(mode)?'선 위치를 선택하세요':mode==='cycle'?(first?'두 번째 봉을 선택하세요':'첫 번째 봉을 선택하세요'):mode==='trend'?(first?'끝 봉과 가격을 선택하세요':'시작 봉과 가격을 선택하세요'):mode==='fib'?(first?'끝 가격을 선택하세요':'시작 가격을 선택하세요'):mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
         previous='';schedule();
       }
       function cancel(){if(editDrag)finishEdit(false);mode='';first=preview=gesture=null;chartTap=null;closeMenu();updateMode();}
+      function setLocked(on){
+        if(locked===on)return;
+        // A partially dragged object is restored instead of committed.
+        cancel();selectedId='';editing=null;
+        if(dialog.open)dialog.close();
+        locked=on;put(lockKey,locked);
+        updateMode();syncControls();
+        const {w,h}=getPlot();positionSelection(w,h);
+      }
+      function clearAllDrawings(){
+        if(locked||!key||!shapes.length)return;
+        const target=key,count=shapes.length;
+        if(!confirm('현재 종목·시간봉의 도형 '+count+'개를 모두 삭제할까요? 다른 종목과 시간봉의 도형은 유지됩니다.'))return;
+        if(locked||key!==target)return;
+        cancel();shapes=[];selectedId='';editing=null;save();syncControls();
+        const {w,h}=getPlot();positionSelection(w,h);
+      }
       function setMode(type){
-        if(!key||!currentData.length)return;
+        if(locked||!key||!currentData.length)return;
         // Cancel an unfinished volume-profile range adjustment without losing its preceding range.
         if(vpPhase||adjust>=0){if(backup)[vpA,vpB]=backup;gestureVPReset();}
         if(editDrag)finishEdit(false);mode=type;first=preview=gesture=null;chartTap=null;selectedId='';
@@ -1300,6 +1335,7 @@
         return {c:{x:(p.x+q.x)/2,y:(p.y+q.y)/2},u:{x:dx,y:dy},v:{x:-dy/3,y:dx/3}};
       }
       function complete(a,b){
+        if(locked||!mode)return;
         if(shapes.length>=200){cancel();alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
         const shape={id,type:mode,a,b,style:{...styles[mode]}};
@@ -1528,16 +1564,16 @@
         }
         return null;
       }
-      function pickShape(id){if(editDrag)finishEdit(false);selectedId=id||'';syncControls();hideTooltip();}
+      function pickShape(id){if(locked)return;if(editDrag)finishEdit(false);selectedId=id||'';syncControls();hideTooltip();}
       // Only taps/clicks select; ordinary panning and pinch remain owned by the chart.
       chartContainer.addEventListener('pointerdown',e=>{
-        if(mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||e.target===rotateButton||moveSurface.contains(e.target)||handles.includes(e.target)){chartTap=null;return;}
+        if(locked||mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||e.target===rotateButton||moveSurface.contains(e.target)||handles.includes(e.target)){chartTap=null;return;}
         chartTap={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
       },true);
       chartContainer.addEventListener('pointermove',e=>{if(chartTap?.id===e.pointerId&&Math.hypot(e.clientX-chartTap.x,e.clientY-chartTap.y)>7)chartTap.moved=true;},true);
       chartContainer.addEventListener('pointerup',e=>{
         const t=chartTap;chartTap=null;
-        if(!t||t.id!==e.pointerId||t.moved||mode||editDrag||vpPhase||adjust>=0||Math.hypot(e.clientX-t.x,e.clientY-t.y)>7)return;
+        if(locked||!t||t.id!==e.pointerId||t.moved||mode||editDrag||vpPhase||adjust>=0||Math.hypot(e.clientX-t.x,e.clientY-t.y)>7)return;
         const r=chartContainer.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,{w,h}=getPlot();
         if(x<0||x>w||y<0||y>h)return;
         const s=hitShape(x,y);if(s||selectedId)pickShape(s?.id);
@@ -1545,7 +1581,7 @@
       chartContainer.addEventListener('pointercancel',()=>{chartTap=null;},true);
       function beginEdit(e,edge,control){
         const s=activeShape(),r=bounds(s);
-        if(!s||!r||mode||editDrag||vpPhase||adjust>=0||e.button!==0||!e.isPrimary)return;
+        if(locked||!s||!r||mode||editDrag||vpPhase||adjust>=0||e.button!==0||!e.isPrimary)return;
         e.preventDefault();e.stopPropagation();chartTap=null;hideTooltip();
         const g=ellipseGeometry(s),cr=chartContainer.getBoundingClientRect();
         const angle=g?Math.atan2(e.clientY-cr.top-g.c.y,e.clientX-cr.left-g.c.x):0;
@@ -1553,7 +1589,7 @@
         control.setPointerCapture(e.pointerId);
       }
       function resizeEdit(e){
-        if(!editDrag||editDrag.id!==e.pointerId)return;
+        if(locked||!editDrag||editDrag.id!==e.pointerId)return;
         e.preventDefault();e.stopPropagation();
         const g=editDrag,s=shapes.find(x=>x.id===g.shapeId);if(!s)return;
         const dx=e.clientX-g.x,dy=e.clientY-g.y,{w,h}=getPlot(),r={...g.r};
@@ -1626,7 +1662,7 @@
       bindEdit(moveSurface,'move');bindEdit(rotateButton,'rotate');
       function copySelection(){
         const source=activeShape();
-        if(!source||!key||mode||editDrag)return;
+        if(locked||!source||!key||mode||editDrag)return;
         if(shapes.length>=200){alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const r=bounds(source),{w,h}=getPlot();if(!r||w<2||h<2)return;
         // Offset the copy from the original, choosing an inward direction near the plot edges.
@@ -1664,11 +1700,11 @@
       }
       copyButton.onclick=copySelection;
       styleButton.onclick=()=>{const s=activeShape();if(s)openOptions(s.type,s);};
-      function deleteSelection(){if(activeShape()){if(editDrag)finishEdit(false);shapes=shapes.filter(s=>s.id!==selectedId);selectedId='';save();syncControls();}}
+      function deleteSelection(){if(!locked&&activeShape()){if(editDrag)finishEdit(false);shapes=shapes.filter(s=>s.id!==selectedId);selectedId='';save();syncControls();}}
       deleteButton.onclick=deleteSelection;
       dismissButton.onclick=()=>pickShape('');
       surface.addEventListener('pointerdown',e=>{
-        if(!mode||gesture||e.button!==0||!e.isPrimary)return;const p=anchor(e);if(!p)return;
+        if(locked||!mode||gesture||e.button!==0||!e.isPrimary)return;const p=anchor(e);if(!p)return;
         e.preventDefault();e.stopPropagation();surface.setPointerCapture(e.pointerId);
         gesture={id:e.pointerId,start:p,x:e.clientX,y:e.clientY,second:!!first,moved:false};
         if(!first)first=p;preview=p;hideTooltip();updateMode();
@@ -1714,7 +1750,7 @@
         for(const k of ['fill','fillColor','opacity']){const row=form.elements[k].closest?.('.ind-row');if(row)row.hidden=isLine(type);}
       }
       function openOptions(type,shape=null){
-        if(!names[type])return;editing={type,id:shape?.id||null};
+        if(locked||!names[type])return;editing={type,id:shape?.id||null};
         showDrawingOptions(type);const o=shape?shape.style:styles[type];el('drawDialogTitle').textContent=names[type]+(shape?' 도형 설정':' 기본 설정');
         for(const [k,v] of Object.entries(o)){const input=form.elements.namedItem(k);if(input.type==='checkbox')input.checked=v;else input.value=v;}
         if(type==='fib')renderFibLevels(o.levels);
@@ -1726,7 +1762,7 @@
         ...(editing.type==='cycle'?{repeats:Number(form.elements.repeats.value)}:{}),
         ...(editing.type==='fib'?{levels:form.elements.levels.value,extend:form.elements.extend.checked,prices:form.elements.prices.checked}:{})});}
       form.addEventListener('submit',e=>{
-        e.preventDefault();if(!editing)return;
+        e.preventDefault();if(locked||!editing)return;
         if(editing.type==='fib')syncFibLevels();
         const o=readStyle();
         if(editing.id){const s=shapes.find(x=>x.id===editing.id);if(s){s.style=o;save();}}
@@ -1740,16 +1776,18 @@
       toggle.addEventListener('click',e=>{e.stopPropagation();if(mode){cancel();return;}const open=menu.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));if(open){indMenu.classList.remove('open');indToggleBtn.classList.remove('active');menu.style.top=mobileLayout.matches?(Math.round(document.querySelector('.toolbar').getBoundingClientRect().bottom)+4)+'px':'';}toggle.classList.toggle('active',open||!!mode);});
       document.addEventListener('click',e=>{if(!wrapper.contains(e.target)){closeMenu();toggle.classList.toggle('active',!!mode);}});
       indToggleBtn.addEventListener('click',()=>{closeMenu();toggle.classList.toggle('active',!!mode);});
+      el('drawClearAll').onclick=clearAllDrawings;
+      el('drawLockAll').onclick=()=>setLocked(!locked);
       for(const [type,id] of Object.entries(ids)){el('draw'+id).onclick=()=>setMode(type);el('draw'+id+'Gear').onclick=()=>openOptions(type);}
       document.addEventListener('keydown',e=>{
         if(dialog.open||document.getElementById('indicatorDialog').open||e.target?.matches?.('input,textarea,select,[contenteditable]'))return;
         if(e.key==='Escape'){if(editDrag)finishEdit(false);else if(mode)cancel();else if(selectedId)pickShape('');}
-        if((e.key==='Delete'||e.key==='Backspace')&&selectedId&&!mode){e.preventDefault();deleteSelection();}
+        if(!locked&&(e.key==='Delete'||e.key==='Backspace')&&selectedId&&!mode){e.preventDefault();deleteSelection();}
       });
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
       ts.subscribeVisibleLogicalRangeChange(schedule);
       new ResizeObserver(schedule).observe(chartContainer);
-      syncControls();return {cancel,clearContext,load,schedule};
+      updateMode();syncControls();return {cancel,clearContext,load,schedule};
     })();
 
     vpUpdateTools();
