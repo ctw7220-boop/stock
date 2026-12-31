@@ -539,6 +539,27 @@
  .stock-pick-row{min-height:54px}#symbolStatus{font-size:11px!important}#mainSettings{width:min(420px,calc(100vw - 20px))}
  .position-grip-delete{width:26px;height:26px}.position-grip{padding-right:29px}
 }
+/* Shared in-page alert/confirm popup. The dialog host keeps the DIV in the
+   top layer above existing settings modals without changing browser history. */
+#chartMessageHost{position:fixed;inset:0;margin:auto;padding:0;border:0;background:transparent;color:var(--text);width:min(410px,calc(100vw - 28px));max-width:none;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);overflow:hidden;border-radius:12px;box-sizing:border-box}
+#chartMessageHost[open]{display:flex;flex-direction:column}
+#chartMessageHost::backdrop{background:rgba(0,0,0,.57)}
+#chartMessagePopup{display:flex;flex-direction:column;min-height:0;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);box-sizing:border-box;border:1px solid var(--border);border-radius:12px;background:var(--panel);box-shadow:0 12px 36px #0005;overflow:hidden}
+#chartMessagePopup .message-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;padding:12px 14px;border-bottom:1px solid var(--border)}
+#chartMessageTitle{font-size:17px;color:var(--strong);font-weight:700;overflow-wrap:anywhere}
+#chartMessageBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;white-space:pre-wrap;overflow-wrap:anywhere;padding:18px 16px;margin:0;font-size:15px;line-height:1.6}
+#chartMessagePopup .message-footer{display:flex;justify-content:flex-end;gap:8px;flex:0 0 auto;padding:12px 14px;border-top:1px solid var(--border)}
+#chartMessagePopup button{border:1px solid var(--border);border-radius:7px;background:var(--control);color:var(--strong);font:inherit;font-weight:600;min-width:78px;min-height:42px;padding:9px 15px;cursor:pointer;touch-action:manipulation}
+#chartMessagePopup button[hidden]{display:none!important}
+#chartMessagePopup button:focus-visible{outline:2px solid #5887ff;outline-offset:2px}
+#chartMessagePopup #chartMessageClose{min-width:42px;width:42px;padding:0;background:transparent;font-size:21px;line-height:1}
+#chartMessagePopup #chartMessageOK{background:#2962ff;border-color:#2962ff;color:white}
+#chartMessagePopup[data-danger="true"] #chartMessageOK{background:#bb283c;border-color:#bb283c;color:white}
+@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+ #chartMessageBody{font-size:16px}
+ #chartMessagePopup .message-footer button{min-height:46px;flex:1}
+ #chartMessagePopup #chartMessageClose{min-height:44px;width:44px}
+}
 </style>
 </head>
 <body>
@@ -729,8 +750,65 @@
     </form>
   </dialog>
 
+  <dialog id="chartMessageHost" role="alertdialog" aria-modal="true" aria-labelledby="chartMessageTitle" aria-describedby="chartMessageBody">
+    <div id="chartMessagePopup">
+      <div class="message-header"><strong id="chartMessageTitle">알림</strong><button type="button" id="chartMessageClose" aria-label="닫기">×</button></div>
+      <div id="chartMessageBody" tabindex="0"></div>
+      <div class="message-footer"><button type="button" id="chartMessageCancel" hidden>취소</button><button type="button" id="chartMessageOK">확인</button></div>
+    </div>
+  </dialog>
+
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"></script>
   <script>
+    // One shared, nonblocking popup for all notices and confirmations.
+    const chartMessageHost=document.getElementById('chartMessageHost');
+    const chartMessagePopup=document.getElementById('chartMessagePopup');
+    const chartMessageTitle=document.getElementById('chartMessageTitle');
+    const chartMessageBody=document.getElementById('chartMessageBody');
+    const chartMessageClose=document.getElementById('chartMessageClose');
+    const chartMessageCancel=document.getElementById('chartMessageCancel');
+    const chartMessageOK=document.getElementById('chartMessageOK');
+    const chartMessageQueue=[];
+    let chartMessageActive=null;
+    function showNextChartMessage(){
+      if(chartMessageActive||!chartMessageQueue.length)return;
+      chartMessageActive=chartMessageQueue.shift();
+      const item=chartMessageActive;
+      chartMessageTitle.textContent=item.title;
+      chartMessageBody.textContent=item.message;
+      chartMessagePopup.dataset.danger=String(item.danger);
+      chartMessageCancel.hidden=!item.needsConfirm;
+      chartMessageOK.textContent=item.okLabel;
+      chartMessageHost.showModal();
+      chartMessageBody.scrollTop=0;
+      (item.needsConfirm?chartMessageCancel:chartMessageOK).focus({preventScroll:true});
+    }
+    function finishChartMessage(accepted){
+      const item=chartMessageActive;
+      if(!item)return;
+      chartMessageActive=null;
+      if(chartMessageHost.open)chartMessageHost.close();
+      item.resolve(Boolean(accepted));
+      queueMicrotask(showNextChartMessage);
+    }
+    function chartMessage(message,{title='알림',needsConfirm=false,okLabel='확인',danger=false}={}){
+      return new Promise(resolve=>{
+        chartMessageQueue.push({message:String(message),title:String(title),needsConfirm,okLabel:String(okLabel),danger,resolve});
+        showNextChartMessage();
+      });
+    }
+    function chartAlert(message,options={}){return chartMessage(message,{...options,needsConfirm:false});}
+    function chartConfirm(message,options={}){return chartMessage(message,{title:'확인',...options,needsConfirm:true});}
+    chartMessageOK.onclick=()=>finishChartMessage(true);
+    chartMessageCancel.onclick=chartMessageClose.onclick=()=>finishChartMessage(false);
+    chartMessageHost.addEventListener('cancel',e=>{e.preventDefault();finishChartMessage(false);});
+    chartMessageHost.addEventListener('close',()=>{if(!chartMessageHost.open&&chartMessageActive)finishChartMessage(false);});
+    // Do not let Escape/Delete/Ctrl+Z reach the underlying chart shortcuts.
+    chartMessageHost.addEventListener('keydown',e=>{
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();finishChartMessage(false);}
+    });
+
     const chartWrapper = document.getElementById('chartWrapper');
     const chartContainer = document.getElementById('chart');
     const symbolSelect = document.getElementById('symbolSelect');
@@ -1285,10 +1363,14 @@
       }
       schedulePositionRail();
     }
-    function deletePositionGrip(v){
+    async function deletePositionGrip(v){
       if(positionDrag||!positionData||!targetForDef(v.def))return;
       if(v.def.kind==='entry'){
-        if((positionData.takes.length||positionData.stops.length)&&!confirm('진입가 삭제 시 익절가·손절가도 함께 삭제됩니다. 삭제할까요?'))return;
+        if(positionData.takes.length||positionData.stops.length){
+          const originalData=positionData,originalSymbol=positionSymbol;
+          if(!await chartConfirm('진입가 삭제 시 익절가·손절가도 함께 삭제됩니다. 삭제할까요?',{title:'진입가 삭제',okLabel:'삭제',danger:true}))return;
+          if(positionData!==originalData||positionSymbol!==originalSymbol||positionDrag||!targetForDef(v.def))return;
+        }
         positionData=null;
       }else{
         const key=v.def.kind==='take'?'takes':'stops';positionData[key]=positionData[key].filter(t=>t.id!==v.def.id);
@@ -1746,7 +1828,7 @@
         candleSeries.setData([]);
         applyIndicators();
         vpSchedule();
-        alert(isUS(symbol)?err.message+'\n운영 권한에서 해당 미국 종목을 먼저 수집하세요.':err.message);
+        void chartAlert(isUS(symbol)?err.message+'\n운영 권한에서 해당 미국 종목을 먼저 수집하세요.':err.message,{title:'데이터 불러오기 실패'});
       }
     }
 
@@ -2751,7 +2833,7 @@
       }
       function complete(a,b){
         if(locked||!mode)return;
-        if(shapes.length>=1600){cancel();alert('현재 도형 목록에 최대 1600개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
+        if(shapes.length>=1600){cancel();void chartAlert('현재 도형 목록에 최대 1600개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.',{title:'도형 저장 한도'});return;}
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
         const shape={id,type:mode,a,b,style:{...styles[mode]}};
         if(isLine(mode)){
@@ -3107,7 +3189,7 @@
       function copySelection(){
         const source=activeShape();
         if(locked||!source||!key||mode||editDrag)return;
-        if(shapes.length>=1600){alert('현재 도형 목록에 최대 1600개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
+        if(shapes.length>=1600){void chartAlert('현재 도형 목록에 최대 1600개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.',{title:'도형 저장 한도'});return;}
         const r=bounds(source),{w,h}=getPlot();if(!r||w<2||h<2)return;
         // Offset the copy from the original, choosing an inward direction near the plot edges.
         const shift=(lo,hi,span)=>{
@@ -3317,7 +3399,7 @@
       try{
         if(file.size>8*1024*1024)throw new Error('백업 파일은 8MB 이하만 지원합니다.');
         const restored=parseChartBackup(await file.text());
-        if(!confirm('설정 '+Object.keys(restored).length+'개를 복원하면 현재 차트 설정은 백업 내용으로 교체됩니다. 복원할까요?')){backupMessage.textContent='복원을 취소했습니다.';return;}
+        if(!await chartConfirm('설정 '+Object.keys(restored).length+'개를 복원하면 현재 차트 설정은 백업 내용으로 교체됩니다. 복원할까요?',{title:'설정 복원',okLabel:'복원'})){backupMessage.textContent='복원을 취소했습니다.';return;}
         restoreChartSettings(restored);backupMessage.textContent='복원 완료. 페이지를 새로고침합니다.';location.reload();
       }catch(err){backupMessage.textContent=err.message||'복원할 수 없습니다.';}
       finally{backupFile.value='';}
