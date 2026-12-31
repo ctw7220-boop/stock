@@ -7,6 +7,17 @@ import re
 import sys
 import time
 
+def registration_valid(code, name, market, exchange):
+    if not all(isinstance(v, str) for v in (code, name, market, exchange)):
+        return False
+    if not name or name != name.strip() or len(name) > 60 or any(ord(c) < 32 or 127 <= ord(c) <= 159 or c in "<>\u2028\u2029" for c in name):
+        return False
+    if market == "KR":
+        return re.fullmatch(r"[0-9]{6}", code) is not None and exchange == ""
+    if market == "US":
+        return len(code) <= 10 and re.fullmatch(r"[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)?", code) is not None and exchange in ("NASDAQ", "NYSE", "AMEX")
+    return False
+
 def verify(event, repo, ref, secret, now=None):
     inputs = event.get("inputs") or {}
     code = inputs.get("stock_code") or ""
@@ -23,7 +34,20 @@ def verify(event, repo, ref, secret, now=None):
     delta = (time.time() if now is None else now) - int(ts)
     if not -60 <= delta <= 1200:
         return False
-    payload = json.dumps([repo, ref, code, ts, nonce], separators=(",", ":"), ensure_ascii=False)
+    op = inputs.get("op") or "collect"
+    name = inputs.get("symbol_name") or ""
+    market = inputs.get("symbol_market") or ""
+    exchange = inputs.get("symbol_exchange") or ""
+    if not all(isinstance(v, str) for v in (op, name, market, exchange)):
+        return False
+    fields = [repo, ref, code, ts, nonce]
+    if op == "add":
+        if not registration_valid(code, name, market, exchange):
+            return False
+        fields += ["add", name, market, exchange]
+    elif op != "collect" or name or market or exchange:
+        return False
+    payload = json.dumps(fields, separators=(",", ":"), ensure_ascii=False)
     expected = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, sig)
 
