@@ -211,10 +211,14 @@
 #drawDialog [hidden]{display:none!important}
 #drawMoveSurface{overflow:hidden}
 .draw-line-hit{position:absolute;transform-origin:0 50%;pointer-events:auto;touch-action:none;cursor:grab}
-.ind-pane-dismiss{position:absolute;z-index:27;display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:calc(100% - 12px);pointer-events:none}
-.ind-pane-dismiss button{background:#20242fe8;color:#dce9ff;border:1px solid #454b5b;border-radius:5px;padding:3px 6px;min-height:26px;font-size:12px;cursor:pointer;pointer-events:auto;touch-action:manipulation}
-.ind-pane-dismiss button:hover{background:#363c4e}
-@media(max-width:900px) and (pointer:coarse),(max-width:700px){.ind-pane-dismiss button{min-height:32px;font-size:13px;padding:4px 7px}}
+#indicatorToolRow{display:flex;align-items:center;gap:6px;flex:1 1 290px;min-width:0;max-width:100%}
+#activeIndicatorStrip{display:flex;align-items:center;gap:4px;flex:1 1 0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;white-space:nowrap}
+#activeIndicatorStrip[hidden]{display:none!important}
+#activeIndicatorStrip button{flex:0 0 auto;background:#20242f;color:#dce9ff;border:1px solid #454b5b;border-radius:5px;padding:6px 8px;min-height:30px;font-size:12px;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+#activeIndicatorStrip button:hover{background:#363c4e}
+#activeIndicatorStrip button .ind-x{color:#c4cbd8;font-size:15px;margin-left:4px}
+#indicatorToolRow #indWrapper,#indicatorToolRow #drawWrapper{flex:0 0 auto}
+@media(max-width:900px) and (pointer:coarse),(max-width:700px){#activeIndicatorStrip button{min-height:34px;font-size:13px;padding:5px 7px}}
 .draw-icon{display:inline-block;width:20px;height:14px;border:2px solid currentColor;box-sizing:border-box}
 .draw-icon.ellipse{border-radius:50%}
 .draw-icon.long{width:26px;height:9px}
@@ -247,6 +251,13 @@
 #drawDialog input:not([type=checkbox]),#drawDialog select{background:#131722;color:#d1d4dc;border:1px solid #454b5b;border-radius:4px;padding:5px;max-width:140px}
 #drawDialog input[type=color]{width:46px;height:30px}
 #drawDialog input[type=number]{width:64px}
+#drawLevelsRow{display:flex;flex-direction:column;align-items:stretch;gap:7px;padding:8px 6px}
+.fib-level-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#fibLevelList{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+.fib-level-editor{display:flex;align-items:center;gap:4px;border:1px solid #454b5b;border-radius:5px;padding:3px}
+#drawDialog .fib-level-editor input{flex:1 1 auto;width:0;min-width:0;max-width:100%;box-sizing:border-box}
+#drawDialog .fib-level-editor button{padding:5px 8px;min-height:30px;background:#59353e}
+#drawDialog .fib-level-editor button:disabled,#drawDialog #fibAddLevel:disabled{opacity:.4;cursor:default}
 #drawDialog .dialog-head,#drawDialog .dialog-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #drawDialog .dialog-foot{margin-top:16px}
 .draw-range{display:flex;align-items:center;gap:6px}.draw-range output{min-width:42px;text-align:right}
@@ -275,6 +286,7 @@
       <button type="button" class="tf-btn" data-tf="1M">월봉</button>
     </div>
 
+    <div id="indicatorToolRow">
     <div class="ind-wrapper" id="indWrapper">
       <button type="button" class="ind-toggle-btn" id="indToggleBtn">지표 선택 ▾</button>
       <div class="ind-menu" id="indMenu">
@@ -353,6 +365,8 @@
         <div class="ind-row"><button type="button" class="draw-choice" id="drawFib"><span class="draw-tool-icon" aria-hidden="true">≡</span>피보나치 조정대</button><button type="button" class="ind-gear" id="drawFibGear" aria-label="피보나치 조정대 기본 설정">⚙</button></div>
       </div>
     </div>
+    <div id="activeIndicatorStrip" aria-label="활성 지표 해제" hidden></div>
+    </div>
   </div>
 
   <div class="chart-wrapper" id="chartWrapper">
@@ -372,7 +386,11 @@
       <label class="ind-row">배경 불투명도 <span class="draw-range"><input type="range" name="opacity" min="0" max="100" value="15"><output id="drawOpacityValue">15%</output></span></label>
       <label class="ind-row" id="drawSnapRow">봉 가격 맞춤 <select name="snap"><option value="nearest">가장 가까운 시가·고가·저가·종가</option><option value="high">고가</option><option value="low">저가</option><option value="close">종가</option><option value="open">시가</option><option value="none">사용 안 함</option></select></label>
       <label class="ind-row" id="drawCycleRow">추가 반복 횟수 <input type="number" name="repeats" min="0" max="100" step="1" value="5"></label>
-      <label class="ind-row" id="drawLevelsRow">피보나치 비율 (%) <input type="text" name="levels" value="0,23.6,38.2,50,61.8,78.6,100" placeholder="0, 38.2, 61.8, 100"></label>
+      <div id="drawLevelsRow" hidden>
+        <div class="fib-level-head"><span>피보나치 비율 (%)</span><button type="button" id="fibAddLevel">+ 비율 추가</button></div>
+        <input type="hidden" name="levels" value="0,23.6,38.2,50,61.8,78.6,100">
+        <div id="fibLevelList"></div>
+      </div>
       <label class="ind-row" id="drawExtendRow">오른쪽 연장 <input type="checkbox" name="extend" checked></label>
       <label class="ind-row" id="drawPricesRow">가격 표시 <input type="checkbox" name="prices" checked></label>
       <div class="dialog-foot"><button type="button" id="drawOptionReset">기본값</button><button type="submit">완료</button></div>
@@ -1056,30 +1074,23 @@
     document.getElementById('settingReset').onclick=()=>{if(selected==='cp'||selected==='vp'){for(const [id,v] of Object.entries(selected==='cp'?cpDefaults:vpDefaults)){const el=vpGet(id);if(el.type==='checkbox')el.checked=v;else el.value=v;el.dispatchEvent(new Event('input'));}}else{delete custom[selected];const color=Array.from(indColorInputs).find(x=>x.dataset.ind===selected);if(color){color.value=defaultColors[selected];color.dispatchEvent(new Event('input'));}save();}restoreColor();renderSettings();};
     indCheckboxes.forEach(cb=>cb.addEventListener('change',applyStyles));applyStyles();
     const osc={};
-    const dismissGroups=new Map();let dismissFrame=0;
+    const indicatorStrip=document.getElementById('activeIndicatorStrip');let dismissFrame=0;
     function scheduleIndicatorDismiss(){if(dismissFrame)return;dismissFrame=requestAnimationFrame(()=>{dismissFrame=0;layoutIndicatorDismiss();});}
     function layoutIndicatorDismiss(){
-      const panes=chart.panes(),container=chartContainer.getBoundingClientRect(),plotW=chart.timeScale().width();
-      let top=0;const used=new Set();
-      for(let i=0;i<panes.length;i++){
-        const pane=panes[i],h=pane.getHeight(),dom=pane.getHTMLElement?.();
-        const paneRect=dom?.getBoundingClientRect?.(),y=paneRect?paneRect.top-container.top:top;
-        const keys=i===0?[...activeIndicators].filter(k=>!['vol','rsi','macd','mao'].includes(k)):
-          ['vol','rsi','macd','mao'].filter(k=>{const ser=k==='vol'?volumeSeries:osc[k]?.main;return ser&&pane.getSeries().includes(ser);});
-        top+=h+1;if(!keys.length||h<15)continue;
-        const groupKey=i===0?'main':keys[0];used.add(groupKey);
-        let group=dismissGroups.get(groupKey);if(!group){group=document.createElement('div');group.className='ind-pane-dismiss';dismissGroups.set(groupKey,group);chartContainer.append(group);}
-        const signature=keys.map(k=>k+':'+labelFor(k)).join('|');
-        if(group.dataset.keys!==signature){group.dataset.keys=signature;group.replaceChildren();
-          for(const k of keys){const b=document.createElement('button');b.type='button';b.textContent=(k==='vol'?'거래량':i>0?k.toUpperCase():labelFor(k))+' ×';b.setAttribute('aria-label',labelFor(k)+' 지표 해제');b.title=labelFor(k)+' 지표 해제';b.onclick=e=>{e.stopPropagation();const cb=[...indCheckboxes].find(c=>c.value===k);if(cb&&cb.checked){cb.checked=false;cb.dispatchEvent(new Event('change',{bubbles:true}));}};group.append(b);}
-        }
-        group.style.right=Math.max(3,chartContainer.clientWidth-plotW+4)+'px';group.style.top=Math.max(y,y+h-group.offsetHeight-3)+'px';
+      const keys=[...activeIndicators];
+      const shortLabel=k=>k==='vol'?'거래량':k==='vp'?'매물대':k==='bb'?'볼린저 밴드':k==='vwma100'?'VWMA '+cfg(k).period:['rsi','macd','mao'].includes(k)?k.toUpperCase():labelFor(k);
+      const signature=keys.map(k=>k+':'+shortLabel(k)).join('|');
+      indicatorStrip.hidden=!keys.length;
+      if(indicatorStrip.dataset.keys===signature)return;
+      indicatorStrip.dataset.keys=signature;indicatorStrip.replaceChildren();
+      for(const k of keys){
+        const b=document.createElement('button');b.type='button';b.textContent=shortLabel(k);
+        const x=document.createElement('span');x.className='ind-x';x.textContent='×';x.setAttribute('aria-hidden','true');b.append(x);
+        b.setAttribute('aria-label',labelFor(k)+' 지표 해제');b.title=labelFor(k)+' 지표 해제';
+        b.onclick=e=>{e.stopPropagation();const cb=[...indCheckboxes].find(c=>c.value===k);if(cb&&cb.checked){cb.checked=false;cb.dispatchEvent(new Event('change',{bubbles:true}));layoutIndicatorDismiss();}};
+        indicatorStrip.append(b);
       }
-      for(const [key,group] of dismissGroups)if(!used.has(key)){group.remove();dismissGroups.delete(key);}
     }
-    setInterval(()=>{if(activeIndicators.size)scheduleIndicatorDismiss();},350);
-    const closeObserver=new ResizeObserver(scheduleIndicatorDismiss);closeObserver.observe(chartContainer);
-    chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleIndicatorDismiss);
     let paneFrame=0;
     function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();scheduleIndicatorDismiss();});}
 
@@ -1266,13 +1277,29 @@
       function ellipseOutline(g,count=64){
         return Array.from({length:count},(_,i)=>{const t=i*2*Math.PI/count,c=Math.cos(t),q=Math.sin(t);return {x:g.c.x+g.u.x*c+g.v.x*q,y:g.c.y+g.u.y*c+g.v.y*q};});
       }
+      function extendedTrend(a,b,w,h){
+        const dx=b.x-a.x,dy=b.y-a.y;
+        if(![a.x,a.y,b.x,b.y,w,h].every(Number.isFinite)||w<=0||h<=0||Math.hypot(dx,dy)<1e-9)return null;
+        let lo=-Infinity,hi=Infinity;
+        for(const [p,d,max] of [[a.x,dx,w],[a.y,dy,h]]){
+          if(Math.abs(d)<1e-12){if(p<0||p>max)return null;continue;}
+          const t0=-p/d,t1=(max-p)/d;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));
+          if(lo>hi)return null;
+        }
+        const at=t=>({x:Math.max(0,Math.min(w,a.x+t*dx)),y:Math.max(0,Math.min(h,a.y+t*dy))});
+        return [at(lo),at(hi)];
+      }
       function lineGeometry(s,w,h){
         const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
         const list=[],add=(x,y,X,Y,label='')=>{if([x,y,X,Y].every(Number.isFinite))list.push({x,y,X,Y,label});};
         switch(s.type){
           case 'vline':add(a.x,0,a.x,h);break;
           case 'hline':add(0,a.y,w,a.y);break;
-          case 'trend':add(a.x,a.y,b.x,b.y);break;
+          case 'trend':{
+            const ends=extendedTrend(a,b,w,h);
+            if(ends)add(ends[0].x,ends[0].y,ends[1].x,ends[1].y);
+            break;
+          }
           case 'cycle':{
             const step=b.x-a.x;if(Math.abs(step)<.01)break;
             for(let i=0;i<=s.style.repeats+1;i++){const x=a.x+i*step;add(x,0,x,h,i===1?Math.round(Math.abs(step/barSpacing()))+'봉':'');}
@@ -1296,8 +1323,8 @@
         return {l:Math.max(0,Math.min(...g.list.flatMap(q=>[q.x,q.X]))),r:Math.min(w,Math.max(...g.list.flatMap(q=>[q.x,q.X]))),t:Math.max(0,Math.min(...g.list.flatMap(q=>[q.y,q.Y]))),b:Math.min(h,Math.max(...g.list.flatMap(q=>[q.y,q.Y])))};
       }
       function drawLines(s,w,h){
-        const o=s.style,g=s.lines;
-        ctx.globalAlpha=o.lineOpacity/100;ctx.strokeStyle=o.line;ctx.lineWidth=o.width;ctx.setLineDash(o.dash==='dash'?[9,6]:o.dash==='dot'?[2,4]:[]);
+        const o=s.style,g=s.lines,selected=s.id===selectedId;
+        ctx.globalAlpha=selected?Math.min(1,o.lineOpacity/100+.25):o.lineOpacity/100;ctx.strokeStyle=o.line;ctx.lineWidth=o.width+(selected?1.5:0);ctx.setLineDash(o.dash==='dash'?[9,6]:o.dash==='dot'?[2,4]:[]);
         ctx.beginPath();for(const q of g.list){ctx.moveTo(q.x,q.y);ctx.lineTo(q.X,q.Y);}ctx.stroke();
         ctx.setLineDash([]);ctx.font=(mobileLayout.matches?12:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
         for(const q of g.list){
@@ -1305,7 +1332,6 @@
           if(s.type==='cycle'){if(q.x>=0&&q.x<=w)ctx.fillText(q.label,Math.min(q.x+4,w-45),Math.min(h-3,20));}
           else{const width=ctx.measureText(q.label).width;const end=Math.min(w-4,q.X-4),x=Math.max(2,end-width);if(q.y>=0&&q.y<=h)ctx.fillText(q.label,x,Math.max(13,q.y-3));}
         }
-        if(s.id===selectedId){ctx.globalAlpha=.85;ctx.strokeStyle='#d1d4dc';ctx.lineWidth=o.width+2;ctx.setLineDash([2,7]);ctx.beginPath();for(const q of g.list){ctx.moveTo(q.x,q.y);ctx.lineTo(q.X,q.Y);}ctx.stroke();}
       }
       function nearSegment(q,x,y,tol){
         const dx=q.X-q.x,dy=q.Y-q.y,t=Math.max(0,Math.min(1,((x-q.x)*dx+(y-q.y)*dy)/(dx*dx+dy*dy||1)));
@@ -1380,16 +1406,18 @@
             moveSurface.style.clipPath='polygon('+path.map(p=>p.x.toFixed(2)+'px '+p.y.toFixed(2)+'px').join(',')+')';
           }
           const gap=mobileLayout.matches?23:18;
-          const midX=(r.l+r.r)/2,midY=(r.t+r.b)/2;
+          const t=shape.type==='trend'&&lines?.list[0];
+          const near=t?{l:(t.x+t.X)/2,r:(t.x+t.X)/2,t:(t.y+t.Y)/2,b:(t.y+t.Y)/2}:r;
+          const midX=(near.l+near.r)/2,midY=(near.t+near.b)/2;
           selectionBar.style.maxWidth=Math.max(20,w-8)+'px';
           const bw=selectionBar.offsetWidth,bh=selectionBar.offsetHeight;
           const cx=x=>Math.max(4,Math.min(Math.max(4,w-bw-4),x)),cy=y=>Math.max(4,Math.min(Math.max(4,h-bh-4),y));
           let bx,by;
-          if(r.r+gap+bw<=w){bx=r.r+gap;by=midY-bh/2;}
-          else if(r.l-gap-bw>=0){bx=r.l-gap-bw;by=midY-bh/2;}
-          else if(r.b+gap+bh<=h){bx=midX-bw/2;by=r.b+gap;}
-          else if(r.t-gap-bh>=0){bx=midX-bw/2;by=r.t-gap-bh;}
-          else {bx=midX-bw/2;by=r.t+gap;}
+          if(near.r+gap+bw<=w){bx=near.r+gap;by=midY-bh/2;}
+          else if(near.l-gap-bw>=0){bx=near.l-gap-bw;by=midY-bh/2;}
+          else if(near.b+gap+bh<=h){bx=midX-bw/2;by=near.b+gap;}
+          else if(near.t-gap-bh>=0){bx=midX-bw/2;by=near.t-gap-bh;}
+          else {bx=midX-bw/2;by=near.t+gap;}
           selectionBar.style.left=cx(bx)+'px';selectionBar.style.top=cy(by)+'px';
           if(!rotateButton.hidden){
             // Rotation handle on the major-axis end: when that end is outside the plot, use the opposite side.
@@ -1443,7 +1471,7 @@
       function pickShape(id){if(editDrag)finishEdit(false);selectedId=id||'';syncControls();hideTooltip();}
       // Only taps/clicks select; ordinary panning and pinch remain owned by the chart.
       chartContainer.addEventListener('pointerdown',e=>{
-        if(mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||e.target?.closest?.('.ind-pane-dismiss')||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||e.target===rotateButton||moveSurface.contains(e.target)||handles.includes(e.target)){chartTap=null;return;}
+        if(mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||e.target===rotateButton||moveSurface.contains(e.target)||handles.includes(e.target)){chartTap=null;return;}
         chartTap={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
       },true);
       chartContainer.addEventListener('pointermove',e=>{if(chartTap?.id===e.pointerId&&Math.hypot(e.clientX-chartTap.x,e.clientY-chartTap.y)>7)chartTap.moved=true;},true);
@@ -1481,7 +1509,7 @@
             const next=toolAnchor(Math.max(0,Math.min(w-1,old.x+dx)),Math.max(0,Math.min(h-1,old.y+dy)),s.type,s.style);
             a=first?next:g.a;b=first?g.b:next;
           }
-          if(a&&b&&(s.type!=='cycle'||distance(a,b).w>=barSpacing()*.5)&&(s.type!=='fib'||a.price!==b.price)){s.a=a;s.b=b;previous='';schedule();}
+          if(a&&b&&(s.type!=='cycle'||distance(a,b).w>=barSpacing()*.5)&&(s.type!=='fib'||a.price!==b.price)&&(s.type!=='trend'||Math.hypot(distance(a,b).w,distance(a,b).h)>.1)){s.a=a;s.b=b;previous='';schedule();}
           return;
         }
         if(g.edge==='rotate'&&g.geometry&&s.type==='longEllipse'){
@@ -1539,6 +1567,14 @@
         let dx=shift(r.l,r.r,w),dy=shift(r.t,r.b,h);
         if(source.type==='vline'||source.type==='cycle'){dx=Math.round(dx/barSpacing())*barSpacing()||barSpacing();dy=0;}
         if(source.type==='hline')dx=0;
+        if(source.type==='trend'){
+          const a=screenPoint(source.a),b=screenPoint(source.b);
+          if(a&&b){const vx=b.x-a.x,vy=b.y-a.y,len=Math.hypot(vx,vy);if(len>1e-9){
+            dx=-vy/len*24;dy=vx/len*24;
+            const mx=(r.l+r.r)/2,my=(r.t+r.b)/2;
+            if((w/2-mx)*dx+(h/2-my)*dy<0){dx=-dx;dy=-dy;}
+          }}
+        }
         const dup={id:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),type:source.type,style:{...source.style}};
         if(source.rot){
           const g=ellipseGeometry(source);if(!g)return;
@@ -1573,14 +1609,39 @@
         if(single(mode)||g.second||g.moved){preview=p;complete(first,p);}else{preview=first;updateMode();}
       });
       surface.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId){if(!gesture.second)first=null;gesture=null;preview=first;updateMode();}});
+      const fibLevelList=el('fibLevelList'),fibAddLevel=el('fibAddLevel');
+      function syncFibLevels(){
+        const rows=[...fibLevelList.children],values=rows.map(row=>row.querySelector('input').value.trim()).filter(Boolean);
+        form.elements.levels.value=values.join(',');
+        fibAddLevel.disabled=rows.length>=30;
+        rows.forEach(row=>{row.querySelector('button').disabled=rows.length<=1;});
+      }
+      function addFibLevel(value='',focus=false){
+        if(fibLevelList.children.length>=30)return;
+        const row=document.createElement('div');row.className='fib-level-editor';
+        const input=document.createElement('input');input.type='number';input.step='any';input.min='-1000';input.max='1000';input.required=true;input.value=value;input.setAttribute('aria-label','피보나치 비율 (%)');
+        const percent=document.createElement('span');percent.textContent='%';
+        const del=document.createElement('button');del.type='button';del.textContent='×';del.setAttribute('aria-label','비율 삭제');
+        input.addEventListener('input',syncFibLevels);del.onclick=()=>{if(fibLevelList.children.length>1){row.remove();syncFibLevels();}};
+        row.append(input,percent,del);fibLevelList.append(row);syncFibLevels();if(focus)input.focus();
+      }
+      function renderFibLevels(levels){
+        fibLevelList.replaceChildren();
+        for(const level of String(levels).split(',').filter(Boolean))addFibLevel(level);
+        if(!fibLevelList.children.length)addFibLevel('0');
+        syncFibLevels();
+      }
+      fibAddLevel.onclick=()=>addFibLevel('',true);
       function showDrawingOptions(type){
         for(const [id,show] of Object.entries({drawSnapRow:type==='trend',drawCycleRow:type==='cycle',drawLevelsRow:type==='fib',drawExtendRow:type==='fib',drawPricesRow:type==='fib'})){const row=el(id);row.hidden=!show;const input=row.querySelector?.('input,select');if(input)input.disabled=!show;}
+        if(type!=='fib')fibLevelList.replaceChildren();
         for(const k of ['fill','fillColor','opacity']){const row=form.elements[k].closest?.('.ind-row');if(row)row.hidden=isLine(type);}
       }
       function openOptions(type,shape=null){
         if(!names[type])return;editing={type,id:shape?.id||null};
         showDrawingOptions(type);const o=shape?shape.style:styles[type];el('drawDialogTitle').textContent=names[type]+(shape?' 도형 설정':' 기본 설정');
         for(const [k,v] of Object.entries(o)){const input=form.elements.namedItem(k);if(input.type==='checkbox')input.checked=v;else input.value=v;}
+        if(type==='fib')renderFibLevels(o.levels);
         el('drawOpacityValue').textContent=o.opacity+'%';el('drawLineOpacityValue').textContent=o.lineOpacity+'%';
         closeMenu();dialog.showModal();
       }
@@ -1590,12 +1651,13 @@
         ...(editing.type==='fib'?{levels:form.elements.levels.value,extend:form.elements.extend.checked,prices:form.elements.prices.checked}:{})});}
       form.addEventListener('submit',e=>{
         e.preventDefault();if(!editing)return;
+        if(editing.type==='fib')syncFibLevels();
         const o=readStyle();
         if(editing.id){const s=shapes.find(x=>x.id===editing.id);if(s){s.style=o;save();}}
         else{styles[editing.type]=o;put(styleKey,styles);}
         dialog.close();previous='';schedule();
       });
-      el('drawOptionReset').onclick=()=>{if(!editing)return;const d=defaults[editing.type];for(const[k,v]of Object.entries(d)){const input=form.elements.namedItem(k);if(input.type==='checkbox')input.checked=v;else input.value=v;}el('drawOpacityValue').textContent=d.opacity+'%';el('drawLineOpacityValue').textContent=d.lineOpacity+'%';};
+      el('drawOptionReset').onclick=()=>{if(!editing)return;const d=defaults[editing.type];for(const[k,v]of Object.entries(d)){const input=form.elements.namedItem(k);if(input.type==='checkbox')input.checked=v;else input.value=v;}if(editing.type==='fib')renderFibLevels(d.levels);el('drawOpacityValue').textContent=d.opacity+'%';el('drawLineOpacityValue').textContent=d.lineOpacity+'%';};
       el('drawOptionClose').onclick=()=>dialog.close();
       form.elements.opacity.oninput=()=>el('drawOpacityValue').textContent=form.elements.opacity.value+'%';
       form.elements.lineOpacity.oninput=()=>el('drawLineOpacityValue').textContent=form.elements.lineOpacity.value+'%';
