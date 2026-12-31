@@ -230,6 +230,7 @@
 @media(max-width:700px){.avg-list-head,.avg-line{grid-template-columns:24px minmax(48px,1fr) 36px minmax(35px,.6fr) minmax(49px,1fr) 32px;gap:3px}#indicatorDialog .avg-line input[type=number],#indicatorDialog .avg-line select{font-size:14px;min-height:36px;padding:2px}#indicatorDialog .avg-line button{min-height:36px}}
 #drawMenu .draw-clear-all{color:var(--danger)}
 #drawMenu .draw-clear-all .draw-tool-icon{color:inherit}
+#drawShareLabel{min-height:36px;padding:4px 8px;box-sizing:border-box;font-size:14px;}#drawShare{width:19px;height:19px;accent-color:#2962ff;flex:0 0 auto}#drawShareState{margin-left:auto;font-size:12px;color:var(--muted2);white-space:nowrap}#drawShareLabel:has(input:checked) #drawShareState{color:#4285d4;font-weight:600}
 #drawMenu .draw-lock-state{margin-left:auto;font-size:12px;color:var(--muted2);white-space:nowrap}
 #drawMenu #drawLockAll[aria-pressed="true"]{background:#244278;color:#fff}
 #drawMenu #drawLockAll[aria-pressed="true"] .draw-lock-state{color:#bcd8ff}
@@ -372,9 +373,10 @@
     <div class="ind-wrapper" id="drawWrapper">
       <button type="button" class="ind-toggle-btn" id="drawToggle" aria-expanded="false" aria-controls="drawMenu">도구 선택 ▾</button>
       <div class="ind-menu" id="drawMenu">
-        <div class="ind-row draw-manage-row"><button type="button" class="draw-choice draw-clear-all" id="drawClearAll" aria-label="현재 종목 모든 시간봉의 도형 모두 삭제" disabled><span class="draw-tool-icon" aria-hidden="true">×</span>모두 삭제</button></div>
+        <div class="ind-row draw-manage-row"><button type="button" class="draw-choice draw-clear-all" id="drawClearAll" aria-label="현재 도형 모두 삭제" disabled><span class="draw-tool-icon" aria-hidden="true">×</span>모두 삭제</button></div>
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawUndo" disabled><span class="draw-tool-icon" aria-hidden="true">↶</span>이전 돌아가기</button></div>
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawLockAll" aria-pressed="false"><span class="draw-tool-icon" id="drawLockIcon" aria-hidden="true">🔓</span><span>전체 도형 고정</span><span id="drawLockState" class="draw-lock-state">꺼짐</span></button></div>
+        <div class="ind-row draw-manage-row"><label class="ind-item" id="drawShareLabel"><input type="checkbox" id="drawShare" disabled><span>공유</span><span id="drawShareState">시간봉별</span></label></div>
         <div class="draw-menu-separator" aria-hidden="true"></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawRect"><span class="draw-icon rect"></span>사각형</button><button type="button" class="ind-gear" id="drawRectGear" aria-label="사각형 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawEllipse"><span class="draw-icon ellipse"></span>타원</button><button type="button" class="ind-gear" id="drawEllipseGear" aria-label="타원 기본 설정">⚙</button></div>
@@ -1256,7 +1258,7 @@
       const single=t=>t==='vline'||t==='hline';
       const ratios=(value,fallback=defaults.fib.levels)=>{const a=String(value??'').split(/[,;\s]+/).filter(Boolean).map(Number).filter(n=>Number.isFinite(n)&&Math.abs(n)<=1000);return a.length?[...new Set(a)].sort((a,b)=>a-b).slice(0,30).join(','):fallback;};
       const isRect=type=>type==='rect'||type==='longRect';
-      const legacyShapesKey='stock_draw_shapes_v1:',shapesKey='stock_draw_shapes_shared_v2:', styleKey='stock_draw_style_v1',lockKey='stock_draw_lock_v1';
+      const legacyShapesKey='stock_draw_shapes_v1:',previousSharedKey='stock_draw_shapes_shared_v2:',shapesKey='stock_draw_shapes_optional_v3:',sharingKey='stock_draw_sharing_v3:', styleKey='stock_draw_style_v1',lockKey='stock_draw_lock_v1';
       const get=(key,fallback)=>{try{const raw=localStorage.getItem(key);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};
       const put=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{/* Drawing remains available during this page session. */}};
       const isColor=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
@@ -1287,7 +1289,17 @@
       function epochOf(time){return typeof time==='number'?time:typeof time==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(time)?Date.parse(time+'T00:00:00+09:00')/1000:NaN;}
       const validPoint=p=>p&&Number.isFinite(epochOf(p.time))&&Number.isFinite(p.offset)&&Number.isFinite(p.price);
       let chartEpochs=[],chartTimeIndex=new Map();
-      const sessionShared=new Map();
+      const sessionShared=new Map(),sessionSharing=new Map();
+      let activeSymbol=null,activeTf=null,shareSource=null;
+      const frameLabels={'5m':'5분봉','15m':'15분봉','60m':'60분봉','4h':'4시간봉','1d':'일봉','1w':'주봉','1M':'월봉','1y':'년봉'};
+      function frameKey(symbol,tf){return shapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(tf);}
+      function readSharing(symbol){
+        const k=sharingKey+encodeURIComponent(symbol),value=sessionSharing.has(k)?sessionSharing.get(k):get(k,null);
+        return frames.includes(value)?value:null;
+      }
+      function writeSharing(symbol,source){
+        const k=sharingKey+encodeURIComponent(symbol);sessionSharing.set(k,source);put(k,source);
+      }
       function normalizePoint(p,tf){const sourceTf=frames.includes(p.sourceTf)?p.sourceTf:tf;return {...p,sourceTf,epoch:Number.isFinite(p.epoch)?p.epoch:epochOf(p.time)+p.offset*(frameSeconds[sourceTf]||86400)};}
       function normalizeShape(s,tf){
         const a=normalizePoint(s.a,tf),b=normalizePoint(s.b,tf);
@@ -1297,25 +1309,30 @@
         if(s.type==='cycle'&&Array.isArray(s.cycleTimes)&&s.cycleTimes.every(Number.isFinite))out.cycleTimes=s.cycleTimes.slice(0,102);
         return out;
       }
-      function readShared(symbol){
-        const sharedKey=shapesKey+encodeURIComponent(symbol);
-        const saved=sessionShared.has(sharedKey)?JSON.parse(sessionShared.get(sharedKey)):get(sharedKey,null);
+      function readFrame(symbol,tf){
+        const k=frameKey(symbol,tf);
+        const saved=sessionShared.has(k)?JSON.parse(sessionShared.get(k)):get(k,null);
         const isShape=s=>s&&names[s.type]&&typeof s.id==='string'&&validPoint(s.a)&&validPoint(s.b);
-        if(Array.isArray(saved))return saved.filter(isShape).map(s=>normalizeShape(s,s.a.sourceTf||currentTf));
-        const merged=[],seen=new Set();
-        for(const tf of frames){
-          const legacy=get(legacyShapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(tf),[]);
-          if(!Array.isArray(legacy))continue;
-          for(const s of legacy)if(isShape(s)){
-            // Retain drawings from every old timeframe; identical IDs only deduplicate identical data.
-            const shape=normalizeShape(s,tf),sig=JSON.stringify(shape);
-            if(seen.has(sig))continue;seen.add(sig);
-            if(merged.some(x=>x.id===shape.id))shape.id+=':'+tf+':'+merged.length;
-            merged.push(shape);
-          }
+        if(Array.isArray(saved))return saved.filter(isShape).map(s=>normalizeShape(s,tf));
+        // Recover the original per-timeframe drawings from before always-sharing.
+        // Drawings created only in the previous shared version are assigned to their original anchor timeframe.
+        const legacyByFrame=new Map(),legacyIds=new Set();
+        for(const frame of frames){
+          const raw=get(legacyShapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(frame),[]);
+          const list=Array.isArray(raw)?raw.filter(isShape):[];
+          legacyByFrame.set(frame,list);
+          for(const shape of list)legacyIds.add(shape.id);
         }
-        sessionShared.set(sharedKey,JSON.stringify(merged));put(sharedKey,merged);
-        return merged;
+        const originals=legacyByFrame.get(tf).map(s=>normalizeShape(s,tf)),ids=new Set(originals.map(s=>s.id));
+        const previous=get(previousSharedKey+encodeURIComponent(symbol),[]);
+        if(Array.isArray(previous))for(const shape of previous)if(isShape(shape)&&!legacyIds.has(shape.id)&&!ids.has(shape.id)){
+          // If a duplicate ID was renamed by the previous migration, keep the already restored original.
+          if([...legacyIds].some(id=>shape.id.startsWith(id+':')))continue;
+          const origin=frames.includes(shape.a.sourceTf)?shape.a.sourceTf:typeof shape.a.time==='number'?'5m':'1d';
+          if(origin===tf){originals.push(normalizeShape(shape,tf));ids.add(shape.id);}
+        }
+        sessionShared.set(k,JSON.stringify(originals));put(k,originals);
+        return originals;
       }
       function epochAtLogical(l){
         const n=chartEpochs.length;if(!n||!Number.isFinite(l))return NaN;
@@ -1393,7 +1410,12 @@
           el('draw'+id+'Gear').disabled=locked;
         }
         el('drawClearAll').disabled=locked||!key||!shapes.length;syncUndo();
-        el('drawClearAll').title=locked?'전체 고정을 해제한 후 삭제할 수 있습니다.':'현재 종목의 모든 시간봉에서 공유 도형 모두 삭제';
+        const scope=shareSource?frameLabels[shareSource]+' 기준 공유 도형':'현재 '+(frameLabels[activeTf]||'시간봉')+' 도형';
+        el('drawClearAll').title=locked?'전체 고정을 해제한 후 삭제할 수 있습니다.':scope+' 모두 삭제';
+        el('drawClearAll').setAttribute('aria-label',scope+' 모두 삭제');
+        el('drawShare').checked=!!shareSource;el('drawShare').disabled=!key||!currentData.length;
+        el('drawShareState').textContent=shareSource?frameLabels[shareSource]+' 기준':'시간봉별';
+        el('drawShareLabel').title=shareSource?'공유 중에는 기준 시간봉의 도형만 변경합니다. 해제하면 현재 시간봉의 원래 도형이 표시됩니다.':'현재 시간봉의 도형을 같은 종목의 모든 시간봉에 공유';
         el('drawLockAll').setAttribute('aria-pressed',String(locked));
         el('drawLockIcon').textContent=locked?'🔒':'🔓';
         el('drawLockState').textContent=locked?'켜짐':'꺼짐';
@@ -1439,17 +1461,31 @@
       }
       function gestureVPReset(){vpFinish();}
       function clearContext(){
-        cancel();key=null;shapes=[];committedSnapshot='[]';chartEpochs=[];chartTimeIndex=new Map();selectedId='';syncControls();
+        cancel();key=null;activeSymbol=null;activeTf=null;shareSource=null;shapes=[];committedSnapshot='[]';chartEpochs=[];chartTimeIndex=new Map();selectedId='';syncControls();
       }
-      function load(symbol,tf){
-        cancel();key=shapesKey+encodeURIComponent(symbol);
-        chartEpochs=currentData.map(c=>epochOf(c.time));chartTimeIndex=new Map(currentData.map((c,i)=>[c.time,i]));
-        shapes=readShared(symbol);
+      function loadActiveFrame(){
+        const source=shareSource||activeTf;
+        key=frameKey(activeSymbol,source);
+        shapes=readFrame(activeSymbol,source);
         // Legacy cycles keep their original bar interval when the source timeframe is available.
         let migrated=false;
-        for(const shape of shapes)if(shape.type==='cycle'&&!shape.cycleTimes&&shape.a.sourceTf===tf&&shape.b.sourceTf===tf){updateCycleTimes(shape);migrated=true;}
+        for(const shape of shapes)if(shape.type==='cycle'&&!shape.cycleTimes&&shape.a.sourceTf===activeTf&&shape.b.sourceTf===activeTf){updateCycleTimes(shape);migrated=true;}
         committedSnapshot=JSON.stringify(shapes);if(migrated)save(false);
         selectedId='';syncControls();
+      }
+      function load(symbol,tf){
+        cancel();activeSymbol=symbol;activeTf=tf;shareSource=readSharing(symbol);
+        chartEpochs=currentData.map(c=>epochOf(c.time));chartTimeIndex=new Map(currentData.map((c,i)=>[c.time,i]));
+        loadActiveFrame();
+      }
+      function setSharing(on){
+        if(!key||!activeSymbol||!activeTf||!currentData.length){syncControls();return;}
+        if(on===!!shareSource)return;
+        cancel();if(dialog.open)dialog.close();selectedId='';editing=null;
+        // Switching the view does not copy or merge anything into other independent timeframes.
+        shareSource=on?activeTf:null;writeSharing(activeSymbol,shareSource);
+        loadActiveFrame();
+        const {w,h}=getPlot();positionSelection(w,h);
       }
       function barSpacing(){
         const a=ts.logicalToCoordinate(0),b=ts.logicalToCoordinate(1);
@@ -1529,7 +1565,7 @@
       }
       function complete(a,b){
         if(locked||!mode)return;
-        if(shapes.length>=1600){cancel();alert('현재 종목에 최대 1600개의 공유 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
+        if(shapes.length>=1600){cancel();alert('현재 도형 목록에 최대 1600개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
         const shape={id,type:mode,a,b,style:{...styles[mode]}};
         if(isLine(mode)){
@@ -1871,7 +1907,7 @@
       function copySelection(){
         const source=activeShape();
         if(locked||!source||!key||mode||editDrag)return;
-        if(shapes.length>=1600){alert('현재 종목에 최대 1600개의 공유 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
+        if(shapes.length>=1600){alert('현재 도형 목록에 최대 1600개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const r=bounds(source),{w,h}=getPlot();if(!r||w<2||h<2)return;
         // Offset the copy from the original, choosing an inward direction near the plot edges.
         const shift=(lo,hi,span)=>{
@@ -1988,6 +2024,7 @@
       el('drawClearAll').onclick=clearAllDrawings;
       el('drawUndo').onclick=undoDrawing;
       el('drawLockAll').onclick=()=>setLocked(!locked);
+      el('drawShare').onchange=e=>setSharing(e.target.checked);
       for(const [type,id] of Object.entries(ids)){el('draw'+id).onclick=()=>setMode(type);el('draw'+id+'Gear').onclick=()=>openOptions(type);}
       document.addEventListener('keydown',e=>{
         if(dialog.open||document.getElementById('indicatorDialog').open||e.target?.matches?.('input,textarea,select,[contenteditable]'))return;
