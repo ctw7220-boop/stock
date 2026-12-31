@@ -15,7 +15,7 @@ def verify(event, repo, ref, secret, now=None):
     sig = inputs.get("auth_sig") or ""
     if not all(isinstance(i, str) for i in (code, ts, nonce, sig)):
         return False
-    if (len(secret) < 32 or not re.fullmatch(r"(?:[0-9]{6})?", code)
+    if (len(secret) < 32 or len(code) > 10 or not re.fullmatch(r"(?:[0-9]{6}|[A-Z][A-Z0-9]{0,9}(?:[.-][A-Z0-9]+)?)?", code)
             or not re.fullmatch(r"[0-9]{10}", ts)
             or not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", nonce)
             or not re.fullmatch(r"[0-9a-f]{64}", sig)):
