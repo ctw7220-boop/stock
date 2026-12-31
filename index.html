@@ -213,8 +213,13 @@
 .draw-icon.long{width:26px;height:9px}
 .draw-resize{position:absolute;z-index:24;width:28px;height:28px;padding:0;border:0;background:transparent;transform:translate(-50%,-50%);touch-action:none;cursor:grab}
 .draw-resize::after{content:"";display:block;position:absolute;inset:9px;border:1px solid #dce9ff;background:#2962ff;border-radius:2px;pointer-events:none}
-.draw-resize[hidden],#drawSelectionBar[hidden]{display:none!important}
-#drawSelectionBar{position:absolute;z-index:25;top:6px;display:flex;align-items:center;gap:3px;background:#20242ff5;border:1px solid #454b5b;border-radius:7px;padding:3px;box-shadow:0 3px 10px #0005;max-width:100%;box-sizing:border-box}
+.draw-resize[hidden],#drawSelectionBar[hidden],#drawMoveSurface[hidden],#drawRotate[hidden]{display:none!important}
+#drawMoveSurface{position:absolute;left:0;top:0;z-index:4;touch-action:none;user-select:none;cursor:grab;background:transparent}
+#drawMoveSurface:active{cursor:grabbing}
+#drawRotate{position:absolute;z-index:24;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;border:1px solid #dce9ff;background:#2962ff;color:white;font-size:20px;line-height:1;cursor:grab;touch-action:none;padding:0}
+#drawRotate:active{cursor:grabbing}
+@media(max-width:900px) and (pointer:coarse),(max-width:700px){#drawRotate{width:38px;height:38px}}
+#drawSelectionBar{position:absolute;z-index:25;display:flex;flex-wrap:wrap;align-items:center;gap:3px;background:#20242ff5;border:1px solid #454b5b;border-radius:7px;padding:3px;box-shadow:0 3px 10px #0005;max-width:100%;box-sizing:border-box}
 #drawSelectionBar button{background:#363c4e;color:#fff;border:0;border-radius:4px;padding:7px 8px;font-size:13px;min-height:32px;white-space:nowrap;cursor:pointer;touch-action:none}
 #drawSelectionBar button.delete{background:#8a303b}
 #drawSelectionBar button.move{cursor:grab}
@@ -223,10 +228,8 @@
  .draw-resize{width:34px;height:34px}.draw-resize::after{inset:11px}
  #drawSelectionBar button{min-height:39px;font-size:14px;padding:6px 8px}
 }
-#drawMenu select{width:100%;min-width:0}
-#drawMenu .draw-actions button,#drawDialog button{background:#363c4e;color:#fff;border:0;border-radius:5px;padding:9px 12px;font-size:13px;cursor:pointer}
+#drawDialog button{background:#363c4e;color:#fff;border:0;border-radius:5px;padding:9px 12px;font-size:13px;cursor:pointer}
 #drawMenu button:disabled{opacity:.4;cursor:default}
-#drawCount{float:right;color:#aab4c8}
 #drawCanvas{position:absolute;left:0;top:0;pointer-events:none;z-index:3}
 #drawSurface{position:absolute;left:0;top:0;z-index:8;touch-action:none;cursor:crosshair;user-select:none}
 #drawSurface[hidden],#drawHint[hidden]{display:none!important}
@@ -242,7 +245,7 @@
 .draw-range{display:flex;align-items:center;gap:6px}.draw-range output{min-width:42px;text-align:right}
 @media(max-width:900px) and (pointer:coarse),(max-width:700px){
  #drawMenu{position:fixed;left:6px;right:6px;top:auto;min-width:0;max-height:65dvh;overflow-y:auto;overscroll-behavior:contain}
- #drawMenu .draw-choice,#drawMenu .draw-actions button{min-height:44px;font-size:15px}
+ #drawMenu .draw-choice{min-height:44px;font-size:15px}
  #drawDialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:80dvh;border-radius:16px 16px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));overscroll-behavior:contain}
  #drawDialog .ind-row{min-height:44px;font-size:16px}
  #drawDialog button,#drawDialog select,#drawDialog input[type=number]{min-height:40px;font-size:16px}
@@ -337,9 +340,6 @@
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongRect"><span class="draw-icon rect long"></span>긴 사각형</button><button type="button" class="ind-gear" id="drawLongRectGear" aria-label="긴 사각형 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongEllipse"><span class="draw-icon ellipse long"></span>긴 타원</button><button type="button" class="ind-gear" id="drawLongEllipseGear" aria-label="긴 타원 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice secondary" id="drawCancel">그리기 취소 / 차트 이동</button></div>
-        <div class="ind-section-title">저장 도형 <span id="drawCount">0개</span></div>
-        <div class="ind-row"><select id="drawList" aria-label="저장 도형 선택"><option value="">도형 선택</option></select></div>
-        <div class="ind-row draw-actions"><button type="button" id="drawEdit">설정</button><button type="button" id="drawDelete">삭제</button><button type="button" id="drawClear">전체 삭제</button></div>
       </div>
     </div>
   </div>
@@ -1062,7 +1062,6 @@
     const drawingTools=(()=>{
       const el=id=>document.getElementById(id);
       const wrapper=el('drawWrapper'), toggle=el('drawToggle'), menu=el('drawMenu');
-      const list=el('drawList'), edit=el('drawEdit'), remove=el('drawDelete'), clear=el('drawClear');
       const dialog=el('drawDialog'), form=el('drawForm'), hint=document.createElement('div');
       hint.id='drawHint';hint.hidden=true;hint.setAttribute('role','status');chartContainer.append(hint);
       const canvas=document.createElement('canvas');canvas.id='drawCanvas';canvas.setAttribute('aria-hidden','true');chartContainer.append(canvas);
@@ -1088,6 +1087,8 @@
       const makeAction=(label,cls,aria)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls||'';if(aria)b.setAttribute('aria-label',aria);selectionBar.append(b);return b;};
       const moveButton=makeAction('↔ 이동','move','선택한 도형 이동'),styleButton=makeAction('설정','','선택한 도형 설정'),deleteButton=makeAction('삭제','delete','선택한 도형 삭제'),dismissButton=makeAction('✕','','도형 선택 해제');
       chartContainer.append(selectionBar);
+      const moveSurface=document.createElement('div');moveSurface.id='drawMoveSurface';moveSurface.hidden=true;moveSurface.setAttribute('aria-label','선택 도형 본체 드래그 이동');chartContainer.append(moveSurface);
+      const rotateButton=document.createElement('button');rotateButton.id='drawRotate';rotateButton.type='button';rotateButton.textContent='↻';rotateButton.hidden=true;rotateButton.setAttribute('aria-label','긴 타원 회전');rotateButton.title='긴 타원 회전';chartContainer.append(rotateButton);
       const resizeHandles={};
       for(const [edge,label] of Object.entries({nw:'왼쪽 위',n:'위',ne:'오른쪽 위',w:'왼쪽',e:'오른쪽',sw:'왼쪽 아래',s:'아래',se:'오른쪽 아래'})){
         const h=document.createElement('button');h.type='button';h.className='draw-resize';h.id='drawResize_'+edge;h.hidden=true;h.setAttribute('aria-label',label+' 크기 조절');h.style.cursor=edge+'-resize';chartContainer.append(h);resizeHandles[edge]=h;
@@ -1096,12 +1097,8 @@
       const activeShape=()=>shapes.find(s=>s.id===selectedId);
       const save=()=>{if(key)put(key,shapes);};
       const getPlot=()=>({w:Math.max(0,ts.width()),h:Math.max(0,chart.panes()[0]?.getHeight()||0)});
-      function syncList(){
-        list.replaceChildren(new Option('도형 선택',''));
-        shapes.forEach((s,i)=>list.add(new Option((i+1)+'. '+names[s.type],s.id)));
+      function syncControls(){
         if(!activeShape())selectedId='';
-        list.value=selectedId;edit.disabled=remove.disabled=!activeShape();clear.disabled=!shapes.length;
-        el('drawCount').textContent=shapes.length+'개';
         for(const id of ['drawRect','drawEllipse','drawLongRect','drawLongEllipse'])el(id).disabled=!key||!currentData.length;
         previous='';schedule();
       }
@@ -1119,18 +1116,18 @@
         if(!key||!currentData.length)return;
         // Cancel an unfinished volume-profile range adjustment without losing its preceding range.
         if(vpPhase||adjust>=0){if(backup)[vpA,vpB]=backup;gestureVPReset();}
-        if(editDrag)finishEdit(false);mode=type;first=preview=gesture=null;chartTap=null;selectedId='';list.value='';edit.disabled=remove.disabled=true;
+        if(editDrag)finishEdit(false);mode=type;first=preview=gesture=null;chartTap=null;selectedId='';
         closeMenu();hideTooltip();updateMode();
       }
       function gestureVPReset(){vpFinish();}
       function clearContext(){
-        cancel();key=null;shapes=[];selectedId='';syncList();
+        cancel();key=null;shapes=[];selectedId='';syncControls();
       }
       function load(symbol,tf){
         cancel();key=shapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(tf);
         const raw=get(key,[]);
-        shapes=Array.isArray(raw)?raw.filter(s=>s&&names[s.type]&&typeof s.id==='string'&&validPoint(s.a)&&validPoint(s.b)).slice(0,200).map(s=>({id:s.id,type:s.type,a:s.a,b:s.b,style:style(s.type,s.style)})):[];
-        selectedId='';syncList();
+        shapes=Array.isArray(raw)?raw.filter(s=>s&&names[s.type]&&typeof s.id==='string'&&validPoint(s.a)&&validPoint(s.b)).slice(0,200).map(s=>({id:s.id,type:s.type,a:s.a,b:s.b,style:style(s.type,s.style),...(s.type==='longEllipse'&&s.rot&&[s.rot.c,s.rot.u,s.rot.v].every(validPoint)?{rot:s.rot}:{})})):[];
+        selectedId='';syncControls();
       }
       function barSpacing(){
         const a=ts.logicalToCoordinate(0),b=ts.logicalToCoordinate(1);
@@ -1173,7 +1170,26 @@
         const d=distance(a,b);if(d.w<3||d.h<3){hint.textContent='가로·세로 영역이 있도록 끝점을 다시 선택하세요';return;}
         if(shapes.length>=200){cancel();alert('현재 종목·시간봉에 최대 200개의 도형을 저장할 수 있습니다. 기존 도형을 삭제해 주세요.');return;}
         const id=globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
-        shapes.push({id,type:mode,a,b,style:{...styles[mode]}});selectedId=id;save();cancel();syncList();
+        shapes.push({id,type:mode,a,b,style:{...styles[mode]}});selectedId=id;save();cancel();syncControls();
+      }
+      function ellipseGeometry(s){
+        if(!s||isRect(s.type))return null;
+        if(s.rot){
+          const c=screenPoint(s.rot.c),u=screenPoint(s.rot.u),v=screenPoint(s.rot.v);
+          if(c&&u&&v)return {c,u:{x:u.x-c.x,y:u.y-c.y},v:{x:v.x-c.x,y:v.y-c.y}};
+          return null;
+        }
+        const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
+        return {c:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},u:{x:Math.abs(b.x-a.x)/2,y:0},v:{x:0,y:Math.abs(b.y-a.y)/2}};
+      }
+      function ellipseBounds(g){const rx=Math.hypot(g.u.x,g.v.x),ry=Math.hypot(g.u.y,g.v.y);return {l:g.c.x-rx,r:g.c.x+rx,t:g.c.y-ry,b:g.c.y+ry};}
+      function setEllipseGeometry(s,g){
+        const c=anchorAt(g.c.x,g.c.y),u=anchorAt(g.c.x+g.u.x,g.c.y+g.u.y),v=anchorAt(g.c.x+g.v.x,g.c.y+g.v.y),r=ellipseBounds(g);
+        const a=anchorAt(r.l,r.t),b=anchorAt(r.r,r.b);
+        if(c&&u&&v&&a&&b){s.rot={c,u,v};s.a=a;s.b=b;return true;}return false;
+      }
+      function ellipseOutline(g,count=64){
+        return Array.from({length:count},(_,i)=>{const t=i*2*Math.PI/count,c=Math.cos(t),q=Math.sin(t);return {x:g.c.x+g.u.x*c+g.v.x*q,y:g.c.y+g.u.y*c+g.v.y*q};});
       }
       function schedule(){if(!raf)raf=requestAnimationFrame(paint);}
       function paint(){
@@ -1183,7 +1199,10 @@
         if(canvas.width!==cw||canvas.height!==ch){canvas.width=cw;canvas.height=ch;canvas.style.width=w+'px';canvas.style.height=h+'px';previous='';}
         if(mode){surface.style.width=w+'px';surface.style.height=h+'px';}
         const visible=[];
-        for(const s of shapes){const a=screenPoint(s.a),b=screenPoint(s.b);if(a&&b)visible.push({id:s.id,type:s.type,a,b,style:s.style});}
+        for(const s of shapes){
+          if(s.rot){const g=ellipseGeometry(s);if(g){const r=ellipseBounds(g);visible.push({id:s.id,type:s.type,a:{x:r.l,y:r.t},b:{x:r.r,y:r.b},g,style:s.style});}}
+          else{const a=screenPoint(s.a),b=screenPoint(s.b);if(a&&b)visible.push({id:s.id,type:s.type,a,b,style:s.style});}
+        }
         if(mode&&first&&preview){const a=screenPoint(first),b=screenPoint(elongatedEnd(first,preview));if(a&&b)visible.push({id:'preview',type:mode,a,b,style:styles[mode]});}
         const stamp=JSON.stringify([cw,ch,selectedId,visible]);
         if(stamp!==previous&&ctx){
@@ -1191,7 +1210,11 @@
           for(const s of visible){
             const x=Math.min(s.a.x,s.b.x),y=Math.min(s.a.y,s.b.y),rw=Math.abs(s.a.x-s.b.x),rh=Math.abs(s.a.y-s.b.y),o=s.style;
             if(x>w||y>h||x+rw<0||y+rh<0||rw<.1||rh<.1)continue;
-            ctx.beginPath();if(isRect(s.type))ctx.rect(x,y,rw,rh);else ctx.ellipse(x+rw/2,y+rh/2,rw/2,rh/2,0,0,Math.PI*2);
+            ctx.beginPath();if(isRect(s.type))ctx.rect(x,y,rw,rh);
+            else if(s.g){
+              // Construct the path in affine data coordinates, restore transform before stroke for constant line width.
+              ctx.save();ctx.transform(s.g.u.x,s.g.u.y,s.g.v.x,s.g.v.y,s.g.c.x,s.g.c.y);ctx.ellipse(0,0,1,1,0,0,Math.PI*2);ctx.restore();
+            }else ctx.ellipse(x+rw/2,y+rh/2,rw/2,rh/2,0,0,Math.PI*2);
             if(o.fill){ctx.globalAlpha=o.opacity/100;ctx.fillStyle=o.fillColor;ctx.fill();}
             ctx.globalAlpha=o.lineOpacity/100;ctx.strokeStyle=o.line;ctx.lineWidth=o.width;ctx.setLineDash(o.dash==='dash'?[9,6]:o.dash==='dot'?[2,4]:[]);ctx.stroke();
             if(s.id===selectedId){ctx.globalAlpha=.9;ctx.setLineDash([3,4]);ctx.strokeStyle='#d1d4dc';ctx.lineWidth=1;ctx.strokeRect(x-3,y-3,rw+6,rh+6);}
@@ -1204,24 +1227,56 @@
         if((shapes.length||mode)&&!document.hidden)schedule();
       }
       function bounds(s){
-        if(!s)return null;const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
+        if(!s)return null;if(s.rot){const g=ellipseGeometry(s);return g?ellipseBounds(g):null;}const a=screenPoint(s.a),b=screenPoint(s.b);if(!a||!b)return null;
         return {l:Math.min(a.x,b.x),r:Math.max(a.x,b.x),t:Math.min(a.y,b.y),b:Math.max(a.y,b.y)};
       }
       function positionSelection(w,h){
-        const r=mode||vpPhase||adjust>=0?null:bounds(activeShape());
+        const shape=activeShape(),r=mode||vpPhase||adjust>=0?null:bounds(shape);
         const on=!!r&&r.r>=0&&r.l<=w&&r.b>=0&&r.t<=h;
-        const layoutStamp=JSON.stringify([on,r,w,h,mobileLayout.matches,selectedId]);
+        const g=on&&!isRect(shape.type)?ellipseGeometry(shape):null;
+        const layoutStamp=JSON.stringify([on,r,g,w,h,mobileLayout.matches,selectedId]);
         if(layoutStamp===selectionLayoutStamp)return;selectionLayoutStamp=layoutStamp;
-        if(selectionBar.hidden===on)selectionBar.hidden=!on;
-        if(on){selectionBar.style.left=Math.max(2,w-selectionBar.offsetWidth-5)+'px';}
+        selectionBar.hidden=moveSurface.hidden=!on;
+        rotateButton.hidden=!on||shape.type!=='longEllipse';
+        if(on){
+          // The overlay catches pointers only in the actual selected shape, leaving the remaining chart pannable.
+          moveSurface.style.width=w+'px';moveSurface.style.height=h+'px';
+          const path=g?ellipseOutline(g):[{x:r.l,y:r.t},{x:r.r,y:r.t},{x:r.r,y:r.b},{x:r.l,y:r.b}];
+          moveSurface.style.clipPath='polygon('+path.map(p=>p.x.toFixed(2)+'px '+p.y.toFixed(2)+'px').join(',')+')';
+          const gap=mobileLayout.matches?23:18;
+          const midX=(r.l+r.r)/2,midY=(r.t+r.b)/2;
+          selectionBar.style.maxWidth=Math.max(20,w-8)+'px';
+          const bw=selectionBar.offsetWidth,bh=selectionBar.offsetHeight;
+          const cx=x=>Math.max(4,Math.min(Math.max(4,w-bw-4),x)),cy=y=>Math.max(4,Math.min(Math.max(4,h-bh-4),y));
+          let bx,by;
+          if(r.r+gap+bw<=w){bx=r.r+gap;by=midY-bh/2;}
+          else if(r.l-gap-bw>=0){bx=r.l-gap-bw;by=midY-bh/2;}
+          else if(r.b+gap+bh<=h){bx=midX-bw/2;by=r.b+gap;}
+          else if(r.t-gap-bh>=0){bx=midX-bw/2;by=r.t-gap-bh;}
+          else {bx=midX-bw/2;by=r.t+gap;}
+          selectionBar.style.left=cx(bx)+'px';selectionBar.style.top=cy(by)+'px';
+          if(!rotateButton.hidden){
+            // Rotation handle on the major-axis end: when that end is outside the plot, use the opposite side.
+            const p=g||ellipseGeometry(shape);
+            if(p){
+              const len=Math.hypot(p.u.x,p.u.y)||1,ux=p.u.x/len,uy=p.u.y/len,dist=len+32;
+              const candidates=[{x:p.c.x+ux*dist,y:p.c.y+uy*dist},{x:p.c.x-ux*dist,y:p.c.y-uy*dist},{x:midX,y:r.t-38},{x:midX,y:r.b+38}];
+              const bx0=cx(bx),by0=cy(by);
+              const inside=q=>q.x>=18&&q.x<=w-18&&q.y>=18&&q.y<=h-18;
+              const notBar=q=>q.x<bx0-20||q.x>bx0+bw+20||q.y<by0-20||q.y>by0+bh+20;
+              const q=candidates.find(q=>inside(q)&&notBar(q))||candidates.find(inside)||{x:Math.max(18,Math.min(w-18,midX)),y:Math.max(18,Math.min(h-18,r.t-38))};
+              rotateButton.style.left=q.x+'px';rotateButton.style.top=q.y+'px';
+              if(!Number.isFinite(q.x)||!Number.isFinite(q.y))rotateButton.hidden=true;
+            }
+          }
+        }
         for(const [edge,handle] of Object.entries(resizeHandles)){
           if(!on){handle.hidden=true;continue;}
           const midX=(r.l+r.r)/2,midY=(r.t+r.b)/2;
-          // Put handles just outside small/shallow shapes to keep their touch targets separated.
           const padx=r.r-r.l<44?12:0,pady=r.b-r.t<44?13:0;
           const x=edge.includes('w')?r.l-padx:edge.includes('e')?r.r+padx:midX;
           const y=edge.includes('n')?r.t-pady:edge.includes('s')?r.b+pady:midY;
-          const corner=edge.length===2, tooSmall=corner&&(r.r-r.l<56||r.b-r.t<56);
+          const corner=edge.length===2,tooSmall=corner&&(r.r-r.l<56||r.b-r.t<56);
           handle.hidden=tooSmall||x<0||x>w||y<0||y>h;
           if(!handle.hidden){handle.style.left=x+'px';handle.style.top=y+'px';}
         }
@@ -1233,15 +1288,19 @@
           const tol=mobileLayout.matches?10:6;
           if(x<r.l-tol||x>r.r+tol||y<r.t-tol||y>r.b+tol)continue;
           if(isRect(s.type))return s;
-          const rx=(r.r-r.l)/2+tol,ry=(r.b-r.t)/2+tol;
-          if(((x-(r.l+r.r)/2)/rx)**2+((y-(r.t+r.b)/2)/ry)**2<=1)return s;
+          const g=ellipseGeometry(s);if(!g)continue;
+          const dx=x-g.c.x,dy=y-g.c.y,det=g.u.x*g.v.y-g.u.y*g.v.x;
+          if(Math.abs(det)<1e-6)continue;
+          const p=(dx*g.v.y-dy*g.v.x)/det,q=(g.u.x*dy-g.u.y*dx)/det;
+          const margin=1+tol/Math.max(3,Math.min(Math.hypot(g.u.x,g.u.y),Math.hypot(g.v.x,g.v.y)));
+          if(p*p+q*q<=margin*margin)return s;
         }
         return null;
       }
-      function pickShape(id){selectedId=id||'';syncList();hideTooltip();}
+      function pickShape(id){if(editDrag)finishEdit(false);selectedId=id||'';syncControls();hideTooltip();}
       // Only taps/clicks select; ordinary panning and pinch remain owned by the chart.
       chartContainer.addEventListener('pointerdown',e=>{
-        if(mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||handles.includes(e.target)){chartTap=null;return;}
+        if(mode||editDrag||vpPhase||adjust>=0||!key||e.button!==0||!e.isPrimary||selectionBar.contains(e.target)||Object.values(resizeHandles).includes(e.target)||e.target===vpTouch||e.target===rotateButton||e.target===moveSurface||handles.includes(e.target)){chartTap=null;return;}
         chartTap={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
       },true);
       chartContainer.addEventListener('pointermove',e=>{if(chartTap?.id===e.pointerId&&Math.hypot(e.clientX-chartTap.x,e.clientY-chartTap.y)>7)chartTap.moved=true;},true);
@@ -1257,7 +1316,9 @@
         const s=activeShape(),r=bounds(s);
         if(!s||!r||mode||editDrag||vpPhase||adjust>=0||e.button!==0||!e.isPrimary)return;
         e.preventDefault();e.stopPropagation();chartTap=null;hideTooltip();
-        editDrag={id:e.pointerId,shapeId:s.id,edge,r,x:e.clientX,y:e.clientY,a:{...s.a},b:{...s.b},control};
+        const g=ellipseGeometry(s),cr=chartContainer.getBoundingClientRect();
+        const angle=g?Math.atan2(e.clientY-cr.top-g.c.y,e.clientX-cr.left-g.c.x):0;
+        editDrag={id:e.pointerId,shapeId:s.id,edge,r,x:e.clientX,y:e.clientY,a:{...s.a},b:{...s.b},rot:s.rot?JSON.parse(JSON.stringify(s.rot)):null,geometry:g,angle,control};
         control.setPointerCapture(e.pointerId);
       }
       function resizeEdit(e){
@@ -1265,6 +1326,13 @@
         e.preventDefault();e.stopPropagation();
         const g=editDrag,s=shapes.find(x=>x.id===g.shapeId);if(!s)return;
         const dx=e.clientX-g.x,dy=e.clientY-g.y,{w,h}=getPlot(),r={...g.r};
+        if(g.edge==='rotate'&&g.geometry&&s.type==='longEllipse'){
+          const cr=chartContainer.getBoundingClientRect(),p=g.geometry;
+          const angle=Math.atan2(e.clientY-cr.top-p.c.y,e.clientX-cr.left-p.c.x)-g.angle,cos=Math.cos(angle),sin=Math.sin(angle);
+          const turn=q=>({x:q.x*cos-q.y*sin,y:q.x*sin+q.y*cos});
+          if((Math.hypot(dx,dy)>1||s.rot)&&setEllipseGeometry(s,{c:p.c,u:turn(p.u),v:turn(p.v)})){previous='';schedule();}
+          return;
+        }
         const minW=Math.min(6,Math.max(1,r.r-r.l)),minH=Math.min(6,Math.max(1,r.b-r.t));
         if(g.edge==='move'){
           const mx=Math.max(6-r.r,Math.min(w-6-r.l,dx)),my=Math.max(6-r.b,Math.min(h-6-r.t,dy));
@@ -1275,13 +1343,19 @@
           if(g.edge.includes('n'))r.t=Math.min(r.b-minH,Math.max(0,Math.min(h-1,g.r.t+dy)));
           if(g.edge.includes('s'))r.b=Math.max(r.t+minH,Math.max(0,Math.min(h-1,g.r.b+dy)));
         }
-        const a=anchorAt(r.l,r.t),b=anchorAt(r.r,r.b);
-        if(a&&b){s.a=a;s.b=b;previous='';schedule();}
+        if(g.rot&&g.geometry){
+          const sx=(r.r-r.l)/Math.max(.001,g.r.r-g.r.l),sy=(r.b-r.t)/Math.max(.001,g.r.b-g.r.t),p=g.geometry;
+          const next={c:{x:r.l+(p.c.x-g.r.l)*sx,y:r.t+(p.c.y-g.r.t)*sy},u:{x:p.u.x*sx,y:p.u.y*sy},v:{x:p.v.x*sx,y:p.v.y*sy}};
+          if(setEllipseGeometry(s,next)){previous='';schedule();}
+        }else{
+          const a=anchorAt(r.l,r.t),b=anchorAt(r.r,r.b);
+          if(a&&b){s.a=a;s.b=b;previous='';schedule();}
+        }
       }
       function finishEdit(commit){
         const g=editDrag;if(!g)return;editDrag=null;
         const s=shapes.find(x=>x.id===g.shapeId);
-        if(s){if(commit)save();else{s.a=g.a;s.b=g.b;}}
+        if(s){if(commit)save();else{s.a=g.a;s.b=g.b;if(g.rot)s.rot=g.rot;else delete s.rot;}}
         try{if(g.control.hasPointerCapture?.(g.id))g.control.releasePointerCapture(g.id);}catch{}
         previous='';schedule();
       }
@@ -1293,9 +1367,9 @@
         control.addEventListener('lostpointercapture',e=>{if(editDrag?.id===e.pointerId)finishEdit(false);});
       }
       for(const [edge,control] of Object.entries(resizeHandles))bindEdit(control,edge);
-      bindEdit(moveButton,'move');
+      bindEdit(moveButton,'move');bindEdit(moveSurface,'move');bindEdit(rotateButton,'rotate');
       styleButton.onclick=()=>{const s=activeShape();if(s)openOptions(s.type,s);};
-      function deleteSelection(){if(activeShape()){if(editDrag)finishEdit(false);shapes=shapes.filter(s=>s.id!==selectedId);selectedId='';save();syncList();}}
+      function deleteSelection(){if(activeShape()){if(editDrag)finishEdit(false);shapes=shapes.filter(s=>s.id!==selectedId);selectedId='';save();syncControls();}}
       deleteButton.onclick=deleteSelection;
       dismissButton.onclick=()=>pickShape('');
       surface.addEventListener('pointerdown',e=>{
@@ -1343,10 +1417,6 @@
       el('drawRectGear').onclick=()=>openOptions('rect');el('drawEllipseGear').onclick=()=>openOptions('ellipse');
       el('drawLongRectGear').onclick=()=>openOptions('longRect');el('drawLongEllipseGear').onclick=()=>openOptions('longEllipse');
       el('drawCancel').onclick=cancel;
-      list.onchange=()=>{selectedId=list.value;syncList();};
-      edit.onclick=()=>{const s=activeShape();if(s)openOptions(s.type,s);};
-      remove.onclick=deleteSelection;
-      clear.onclick=()=>{if(shapes.length&&confirm('현재 종목·시간봉의 도형을 모두 삭제할까요?')){shapes=[];selectedId='';save();syncList();}};
       document.addEventListener('keydown',e=>{
         if(dialog.open||document.getElementById('indicatorDialog').open||e.target?.matches?.('input,textarea,select,[contenteditable]'))return;
         if(e.key==='Escape'){if(editDrag)finishEdit(false);else if(mode)cancel();else if(selectedId)pickShape('');}
@@ -1355,7 +1425,7 @@
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
       ts.subscribeVisibleLogicalRangeChange(schedule);
       new ResizeObserver(schedule).observe(chartContainer);
-      syncList();return {cancel,clearContext,load,schedule};
+      syncControls();return {cancel,clearContext,load,schedule};
     })();
 
     vpUpdateTools();
