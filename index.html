@@ -560,6 +560,39 @@
  #chartMessagePopup .message-footer button{min-height:46px;flex:1}
  #chartMessagePopup #chartMessageClose{min-height:44px;width:44px}
 }
+
+#positionDialog .position-fee-presets button[hidden]{display:none!important}
+/* Single desktop control line; only the chip list scrolls, never the whole toolbar.
+   Keep every control at the same height even when the indicator strip overflows. */
+.toolbar{--toolbar-control-height:34px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 6px;min-width:0;max-width:100%;margin-bottom:8px}
+#symbolTopRow{grid-column:1;grid-row:1;flex:none;min-width:0;max-width:100%;gap:6px}
+#mainSettingsButton{grid-column:2;grid-row:1;justify-self:end;margin:0}
+#tfGroup{grid-column:1/-1;grid-row:2;min-width:0;width:100%;flex-wrap:nowrap;align-items:center}
+#indicatorToolRow{grid-column:1/-1;grid-row:3;width:100%;min-width:0;justify-content:flex-start;align-items:center;gap:5px;flex:none}
+#symbolPickerButton,#mainSettingsButton,#tfGroup .tf-btn,#indToggleBtn,#drawToggle,#themeSelect,#activeIndicatorStrip>button{box-sizing:border-box;height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height);line-height:1.2;white-space:nowrap}
+#symbolPickerButton{flex:0 1 auto;max-width:min(70%,240px);text-overflow:ellipsis;overflow:hidden}
+#symbolStatus{flex:1 1 auto}
+#tfGroup .tf-btn{flex:1 1 auto;min-width:0}
+#activeIndicatorStrip{height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height);align-items:center;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-ms-overflow-style:none;gap:4px;touch-action:pan-x}
+#activeIndicatorStrip::-webkit-scrollbar{display:none;width:0;height:0}
+#activeIndicatorStrip>button{display:inline-flex;align-items:center;justify-content:center;padding:0 8px;touch-action:pan-x}
+#activeIndicatorStrip .ind-x{line-height:1}
+@media(min-width:1100px){
+ .toolbar{grid-template-columns:minmax(0,max-content) max-content minmax(0,1fr) auto;grid-template-rows:var(--toolbar-control-height);gap:6px}
+ #symbolTopRow{grid-column:1;grid-row:1;max-width:250px}
+ #symbolPickerButton{max-width:165px}
+ #symbolStatus{max-width:95px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #tfGroup{grid-column:2;grid-row:1;width:auto}
+ #tfGroup .tf-btn{flex:0 0 auto;padding:0 8px}
+ #indicatorToolRow{grid-column:3;grid-row:1}
+ #mainSettingsButton{grid-column:4;grid-row:1}
+}
+@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+ .toolbar{--toolbar-control-height:36px;margin:0;gap:4px}
+ #symbolPickerButton,#mainSettingsButton{height:40px;min-height:40px;max-height:40px}
+ #indicatorToolRow{gap:4px}
+ #activeIndicatorStrip>button{padding:0 7px}
+}
 </style>
 </head>
 <body>
@@ -568,7 +601,6 @@
       <button type="button" class="ind-toggle-btn" id="symbolPickerButton" aria-haspopup="dialog" aria-controls="symbolPicker" aria-expanded="false">종목 선택 ▾</button>
       <select id="symbolSelect" hidden disabled aria-hidden="true" tabindex="-1"><option value="">종목 목록 불러오는 중</option></select>
       <span id="symbolStatus" role="status" style="font-size:12px"></span>
-      <button type="button" class="ind-toggle-btn" id="mainSettingsButton" aria-label="운영 및 백업 설정" title="운영 및 백업 설정" aria-haspopup="dialog">⚙</button>
     </div>
 
     <div class="tf-group" id="tfGroup">
@@ -654,6 +686,7 @@
     </select>
     <div id="activeIndicatorStrip" aria-label="활성 지표 해제" hidden></div>
     </div>
+      <button type="button" class="ind-toggle-btn" id="mainSettingsButton" aria-label="운영 및 백업 설정" title="운영 및 백업 설정" aria-haspopup="dialog">⚙</button>
   </div>
 
   <dialog id="symbolPicker" aria-labelledby="symbolPickerTitle">
@@ -706,17 +739,17 @@
       </div>
       <small class="position-note">익절과 손절은 각각 별도 계획이며 실제 주문이 아닙니다.</small>
       <details class="position-fees"><summary>키움증권 수수료·세금 설정 (%)</summary>
-        <div class="position-fee-presets"><button type="button" id="positionKRX">KRX 기본값</button><button type="button" id="positionNXT">NXT 기본값</button></div>
+        <div class="position-fee-presets"><button type="button" id="positionKRX">KRX 기본값</button><button type="button" id="positionNXT">NXT 기본값</button><button type="button" id="positionUS" hidden>미국 온라인 기본값</button></div>
         <label class="position-field">매수 수수료율<input id="positionBuyFee" type="number" inputmode="decimal" min="0" max="100" step="0.0001" value="0.015"></label>
         <label class="position-field">매도 수수료율<input id="positionSellFee" type="number" inputmode="decimal" min="0" max="100" step="0.0001" value="0.015"></label>
-        <label class="position-field">매도세율<input id="positionSellTax" type="number" inputmode="decimal" min="0" max="100" step="0.0001" value="0.20"></label>
+        <label class="position-field"><span id="positionSellTaxLabel">매도세율</span><input id="positionSellTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="0.20"></label>
         <small id="positionFeeNote">일반 국내 주식 기준: KRX 0.015%, NXT 0.0145%, 매도세 0.20%. 우대 수수료·ETF·기타 세금은 직접 확인 및 조정하세요.</small>
       </details>
       <div class="position-details">
         <div><span>총 매수금액</span><strong id="positionCostPreview">—</strong></div>
         <div><span>현재 평가금액</span><strong id="positionValuePreview">—</strong></div>
         <div><span>세전 평가손익 / 수익률</span><strong id="positionProfitPreview">—</strong></div>
-        <div><span>예상 순손익 / 수익률</span><strong id="positionNetPreview">—</strong></div>
+        <div><span id="positionNetPreviewLabel">예상 순손익 / 수익률</span><strong id="positionNetPreview">—</strong></div>
       </div>
       <p class="position-note">최근 저장 시세 기준입니다. 익절가·손절가는 표시용이며 주문을 실행하지 않습니다. 입력 정보는 이 브라우저에만 저장됩니다.</p>
       <p id="positionError" role="status" hidden></p>
@@ -1255,6 +1288,9 @@
     }
     const validTarget=v=>typeof v==='number'&&Number.isFinite(v)&&v>=.01&&v<=1e9?v:null;
     const defaultPositionFees={buyFee:.015,sellFee:.015,sellTax:.20};
+    // Kiwoom US whole-share online standard; SEC fee effective 2026-04-02.
+    const defaultUSPositionFees={buyFee:.25,sellFee:.25,sellTax:.00206};
+    const positionFeeDefaults=symbol=>isUS(symbol)?defaultUSPositionFees:defaultPositionFees;
     const validFee=(v,fallback)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v:fallback;
     const validTargetQty=v=>Number.isSafeInteger(v)&&v>=1&&v<=1e9;
     let targetSequence=0;
@@ -1270,18 +1306,18 @@
       return out;
     }
     function cleanPosition(row,symbol=positionSymbol){
-      const fees=isUS(symbol)?{buyFee:0,sellFee:0,sellTax:0}:defaultPositionFees;
-      // Earlier versions started with zero fees; migrate those to the normal KRX defaults.
-      const oldZero=!row.feeVersion&&!(row.buyFee||row.sellFee||row.sellTax);
+      const fees=positionFeeDefaults(symbol);
+      // Old US versions initialized all fees to zero. Migrate once; keep explicit new zero settings.
+      const oldZero=!(row.buyFee||row.sellFee||row.sellTax)&&(!row.feeVersion||(isUS(symbol)&&row.feeVersion<2));
       const f=oldZero?fees:row;
       return {price:row.price,quantity:row.quantity,showEntry:row.showEntry!==false,
         takes:cleanTargets(row.takes,row.take,row.showTake,row.quantity),stops:cleanTargets(row.stops,row.stop,row.showStop,row.quantity),
-        buyFee:validFee(f.buyFee,fees.buyFee),sellFee:validFee(f.sellFee,fees.sellFee),sellTax:validFee(f.sellTax,fees.sellTax),feeVersion:1};
+        buyFee:validFee(f.buyFee,fees.buyFee),sellFee:validFee(f.sellFee,fees.sellFee),sellTax:validFee(f.sellTax,fees.sellTax),feeVersion:2};
     }
     function readPosition(symbol){
       if(positionMemory.has(symbol))return positionMemory.get(symbol);
       let found=null;
-      try{const row=JSON.parse(localStorage.getItem(positionKey+symbol)||'null');if(row&&validatePosition(row.price,row.quantity))found=cleanPosition(row,symbol);}catch{}
+      try{const row=JSON.parse(localStorage.getItem(positionKey+symbol)||'null');if(row&&validatePosition(row.price,row.quantity)){found=cleanPosition(row,symbol);if(row.feeVersion!==found.feeVersion){try{localStorage.setItem(positionKey+symbol,JSON.stringify(found));}catch{}}}}catch{}
       positionMemory.set(symbol,found);return found;
     }
     function writePosition(symbol,value){
@@ -1299,7 +1335,10 @@
     }
     function positionNet(m,fees){
       if(!m||!Number.isFinite(m.value))return null;
-      const cost=m.cost*(1+fees.buyFee/100),proceeds=m.value*(1-(fees.sellFee+fees.sellTax)/100);
+      const cost=m.cost*(1+fees.buyFee/100);
+      const saleLevy=m.value*fees.sellTax/100;
+      const appliedLevy=isUS(positionSymbol)&&fees.sellTax>0?Math.max(.01,saleLevy):saleLevy;
+      const proceeds=m.value*(1-fees.sellFee/100)-appliedLevy;
       const pnl=proceeds-cost;return {pnl,rate:pnl/cost*100};
     }
     function targetProjection(p,price,qty){
@@ -1336,7 +1375,7 @@
       const rate=net?positionSigned(net.rate)+'%':'—';
       v.qty.textContent=quantity;v.price.textContent=price;v.projected.textContent=info;v.rate.textContent=rate;
       showPositionTone(v.projected,net?.pnl);showPositionTone(v.rate,net?.rate);
-      v.handle.title=v.def.name+' · '+quantity+' / '+price+' · '+(isUS(positionSymbol)&&!hasPositionFees(positionData)?'비용 전 손익 ':'예상 순손익 ')+info+' ('+rate+') · 클릭 수량 설정, 드래그 가격 변경';
+      v.handle.title=v.def.name+' · '+quantity+' / '+price+' · '+(isUS(positionSymbol)?(hasPositionFees(positionData)?'거래비용 반영 손익 ':'비용 전 손익 '):'예상 순손익 ')+info+' ('+rate+') · 클릭 수량 설정, 드래그 가격 변경';
       v.handle.setAttribute('aria-label',v.handle.title);
     }
     function syncPositionLines(){
@@ -1512,7 +1551,7 @@
       posEl('positionEntrySummary').textContent=positionData?'진입가 '+positionFormat(positionData.price)+moneyUnit(positionSymbol)+' · '+positionFormat(positionData.quantity)+'주':'진입가·수량 입력';
       const m=positionData?positionMath(positionData.price,positionData.quantity,quote?.price):null;
       const calc=hasPositionFees(positionData)?positionNet(m,positionData):m;
-      posEl('positionPnlLabel').textContent=hasPositionFees(positionData)?'예상 순손익':isUS(positionSymbol)?'비용 전 손익':'세전 손익';
+      posEl('positionPnlLabel').textContent=hasPositionFees(positionData)?(isUS(positionSymbol)?'거래비용 반영 손익':'예상 순손익'):isUS(positionSymbol)?'비용 전 손익':'세전 손익';
       const pnl=posEl('positionPnl'),rate=posEl('positionReturn');
       pnl.textContent=Number.isFinite(calc?.pnl)?positionSigned(calc.pnl)+moneyUnit(positionSymbol):'—';
       rate.textContent=Number.isFinite(calc?.rate)?'('+positionSigned(calc.rate)+'%)':'—';
@@ -1581,7 +1620,7 @@
       const out=posEl('quickEditorProfit');
       posEl('quickEditorAvailable').textContent=q.kind==='entry'?(quickEntryMinimum()>1?'설정된 목표 수량 이상: '+quickEntryMinimum()+'주':'보유 수량을 입력하세요.'):'설정 가능 수량 '+positionFormat(quickCapacity(q.kind,q.id))+'주';
       const net=q.kind==='entry'?null:targetProjection(positionData,price,qty);
-      posEl('quickEditorProfitLabel').textContent=q.kind==='entry'?'총 매수금액':isUS(positionSymbol)&&!hasPositionFees(positionData)?'비용 전 손익':'예상 순손익';
+      posEl('quickEditorProfitLabel').textContent=q.kind==='entry'?'총 매수금액':isUS(positionSymbol)?(hasPositionFees(positionData)?'거래비용 반영 손익':'비용 전 손익'):'예상 순손익';
       out.textContent=q.kind==='entry'?(validatePosition(price,qty)?positionFormat(price*qty)+moneyUnit(positionSymbol):'—'):(net?positionSigned(net.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(net.rate)+'%)':'—');
       showPositionTone(out,net?.pnl);
       if(q.preview&&validTarget(price)&&q.price!==price){q.price=price;q.preview.applyOptions({price});}
@@ -1592,7 +1631,7 @@
       if(!validatePosition(price,qty)||!positionQuickEditor.reportValidity()){quickError('가격과 수량을 확인하세요.');return false;}
       if(q.kind==='entry'){
         if(qty<quickEntryMinimum()){quickError('익절·손절 계획의 수량 합계 이상이어야 합니다.');return false;}
-        positionData=cleanPosition({...positionData,price,quantity:qty,showEntry:true,feeVersion:positionData?.feeVersion??1});
+        positionData=cleanPosition({...positionData,price,quantity:qty,showEntry:true,feeVersion:positionData?.feeVersion??2});
       }else{
         if(!positionData||qty>quickCapacity(q.kind,q.id)){quickError('보유 수량을 초과합니다.');return false;}
         const key=q.kind==='take'?'takes':'stops',existing=positionData[key].find(t=>t.id===q.id);
@@ -1671,13 +1710,15 @@
     }
     posEl('positionAddTake').onclick=()=>addPositionTarget('takes');
     posEl('positionAddStop').onclick=()=>addPositionTarget('stops');
-    function setFeePreset(rate){
-      posEl('positionBuyFee').value=rate;posEl('positionSellFee').value=rate;posEl('positionSellTax').value=.20;renderPositionPreview();
+    function setFeePreset(fees){
+      posEl('positionBuyFee').value=fees.buyFee;posEl('positionSellFee').value=fees.sellFee;posEl('positionSellTax').value=fees.sellTax;renderPositionPreview();
     }
-    posEl('positionKRX').onclick=()=>setFeePreset(.015);posEl('positionNXT').onclick=()=>setFeePreset(.0145);
+    posEl('positionKRX').onclick=()=>setFeePreset(defaultPositionFees);
+    posEl('positionNXT').onclick=()=>setFeePreset({...defaultPositionFees,buyFee:.0145,sellFee:.0145});
+    posEl('positionUS').onclick=()=>setFeePreset(defaultUSPositionFees);
     function readPositionDraft(){
       const num=id=>Number(posEl(id).value);
-      return cleanPosition({price:num('positionPrice'),quantity:num('positionQty'),takes:readTargetRows('takes'),stops:readTargetRows('stops'),showEntry:posEl('positionShowEntry').checked,buyFee:num('positionBuyFee'),sellFee:num('positionSellFee'),sellTax:num('positionSellTax'),feeVersion:1});
+      return cleanPosition({price:num('positionPrice'),quantity:num('positionQty'),takes:readTargetRows('takes'),stops:readTargetRows('stops'),showEntry:posEl('positionShowEntry').checked,buyFee:num('positionBuyFee'),sellFee:num('positionSellFee'),sellTax:num('positionSellTax'),feeVersion:2});
     }
     function renderPositionPreview(){
       updateTargetTotals();const price=Number(posEl('positionPrice').value),quantity=Number(posEl('positionQty').value);
@@ -1689,7 +1730,7 @@
       const draft=readPositionDraft(),net=hasPositionFees(draft)?positionNet(m,draft):null,n=posEl('positionNetPreview');
       for(const kind of ['takes','stops'])for(const row of posTargetList(kind).children){
         const p=targetProjection(draft,Number(row.querySelector('.target-price').value),Number(row.querySelector('.target-qty').value));
-        const out=row.querySelector('.position-target-projection');out.textContent=p?(isUS(positionSymbol)&&!hasPositionFees(draft)?'비용 전 손익 ':'예상 순손익 ')+positionSigned(p.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(p.rate)+'%)':'예상 순손익 —';showPositionTone(out,p?.pnl);
+        const out=row.querySelector('.position-target-projection');out.textContent=p?(isUS(positionSymbol)?(hasPositionFees(draft)?'거래비용 반영 손익 ':'비용 전 손익 '):'예상 순손익 ')+positionSigned(p.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(p.rate)+'%)':'예상 순손익 —';showPositionTone(out,p?.pnl);
       }
       n.textContent=net?positionSigned(net.pnl)+moneyUnit(positionSymbol)+' ('+positionSigned(net.rate)+'%)':'비율 미설정';showPositionTone(n,net?.pnl);
     }
@@ -1701,9 +1742,11 @@
       const us=isUS(positionSymbol);
       posEl('positionPriceLabel').textContent='진입가 (1주당 '+(us?'USD':'원')+')';
       posEl('positionPrice').placeholder=us?'예: 150.25':'예: 70000';
-      posEl('positionKRX').parentElement.style.display=us?'none':'';
-      posEl('positionFeeNote').textContent=us?'미국 주식: 실제 수수료·세율을 직접 입력하세요. 기본값 0은 미설정이며 별도 세금·환율·환전비용은 계산하지 않습니다.':'일반 국내 주식 기준: KRX 0.015%, NXT 0.0145%, 매도세 0.20%. 우대 수수료·ETF·기타 세금은 직접 확인 및 조정하세요.';
-      const defaultFees=us?{buyFee:0,sellFee:0,sellTax:0}:defaultPositionFees;
+      posEl('positionKRX').hidden=us;posEl('positionNXT').hidden=us;posEl('positionUS').hidden=!us;
+      posEl('positionSellTaxLabel').textContent=us?'SEC Fee (매도 %)':'매도세율 (%)';
+      posEl('positionNetPreviewLabel').textContent=us?'거래비용 반영 손익 / 수익률':'예상 순손익 / 수익률';
+      posEl('positionFeeNote').textContent=us?'키움증권 미국 온주 온라인 기본: 매수·매도 각 0.25%, 매도 SEC Fee 0.00206% (최소 $0.01, 2026-04-02부터). 거래비용 반영 손익이며 연간 양도소득세, 환율·환전비용, 기타 비용은 제외합니다. 우대 수수료와 변경된 SEC 요율은 직접 조정하세요.':'일반 국내 주식 기준: KRX 0.015%, NXT 0.0145%, 매도세 0.20%. 우대 수수료·ETF·기타 세금은 직접 확인 및 조정하세요.';
+      const defaultFees=positionFeeDefaults(positionSymbol);
       posEl('positionQty').value=positionData?.quantity??'';
       posEl('positionShowEntry').checked=positionData?.showEntry!==false;
       for(const kind of ['takes','stops']){posTargetList(kind).replaceChildren();for(const target of positionData?.[kind]||[])addPositionTarget(kind,target);}
@@ -2448,6 +2491,13 @@
     const indicatorStrip=document.getElementById('activeIndicatorStrip');let dismissFrame=0;
     // Drag the chip strip, never activate a remove button after a horizontal gesture.
     let indicatorDrag=null,indicatorDragClick=false;
+    indicatorStrip.addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.metaKey||Math.abs(e.deltaX)>0||!e.deltaY||indicatorStrip.scrollWidth<=indicatorStrip.clientWidth)return;
+      const unit=e.deltaMode===1?16:e.deltaMode===2?indicatorStrip.clientWidth:1;
+      const before=indicatorStrip.scrollLeft;
+      indicatorStrip.scrollLeft+=e.deltaY*unit;
+      if(indicatorStrip.scrollLeft!==before&&e.cancelable)e.preventDefault();
+    },{passive:false});
     indicatorStrip.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0)return;
       indicatorDragClick=false;
