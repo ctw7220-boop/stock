@@ -314,7 +314,6 @@
         <div class="ind-section-title">오버레이 / 하단 지표</div>
         <div class="ind-row">
           <label class="ind-item"><input type="checkbox" value="bb" />볼린저 밴드 (20, 2)</label>
-          <input type="color" class="ind-color" data-ind="bb" value="#29b6f6" title="색상 선택" />
         </div>
         <div class="ind-row">
           <label class="ind-item"><input type="checkbox" value="vol" />거래량 (Volume)</label>
@@ -346,6 +345,7 @@
       <button type="button" class="ind-toggle-btn" id="drawToggle" aria-expanded="false" aria-controls="drawMenu">도구 선택 ▾</button>
       <div class="ind-menu" id="drawMenu">
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice draw-clear-all" id="drawClearAll" disabled><span class="draw-tool-icon" aria-hidden="true">×</span>모두 삭제</button></div>
+        <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawUndo" disabled><span class="draw-tool-icon" aria-hidden="true">↶</span>이전 돌아가기</button></div>
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawLockAll" aria-pressed="false"><span class="draw-tool-icon" id="drawLockIcon" aria-hidden="true">🔓</span><span>전체 도형 고정</span><span id="drawLockState" class="draw-lock-state">꺼짐</span></button></div>
         <div class="draw-menu-separator" aria-hidden="true"></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawRect"><span class="draw-icon rect"></span>사각형</button><button type="button" class="ind-gear" id="drawRectGear" aria-label="사각형 기본 설정">⚙</button></div>
@@ -523,9 +523,7 @@
 
     function syncSeriesColors() {
       for(const [key,ser] of averageSeries){const [kind,period]=key.split(':');const line=avgGroups[kind]?.find(l=>l.period===Number(period));if(line)ser.applyOptions({color:line.color});}
-      bbUpperSeries.applyOptions({ color: hexToRgba(indColors.bb, 0.8) });
-      bbMidSeries.applyOptions({ color: hexToRgba(indColors.bb, 0.45) });
-      bbLowerSeries.applyOptions({ color: hexToRgba(indColors.bb, 0.8) });
+      applyBBStyles();
       rsiSeries.applyOptions({ color: indColors.rsi });
     }
 
@@ -625,9 +623,10 @@
       let bbUpperData = [], bbMidData = [], bbLowerData = [];
       if (activeIndicators.has('bb')) {
         const bb = calcBollinger(currentData, cfg("bb").period, cfg("bb").mult);
-        bbUpperData = bb.upper;
-        bbMidData = bb.mid;
-        bbLowerData = bb.lower;
+        const c=cfg('bb');
+        bbUpperData = c.upperOn?bb.upper:[];
+        bbMidData = c.midOn?bb.mid:[];
+        bbLowerData = c.lowerOn?bb.lower:[];
       }
       bbUpperSeries.setData(bbUpperData);
       bbMidSeries.setData(bbMidData);
@@ -703,9 +702,8 @@
         }
       }
       if (activeIndicators.has('bb')) {
-        rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.bb}">BB 상단</span><span>${formatNumber(ind.bbUpper)}</span></div>`);
-        rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.bb}">BB 중심</span><span>${formatNumber(ind.bbMid)}</span></div>`);
-        rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.bb}">BB 하단</span><span>${formatNumber(ind.bbLower)}</span></div>`);
+        const c=cfg('bb');
+        for(const [part,label,key] of [['upper','상단','bbUpper'],['mid','중심','bbMid'],['lower','하단','bbLower']])if(c[part+'On'])rows.push(`<div class="tt-row"><span class="tt-label" style="color:${c[part+'Color']}">BB ${label}</span><span>${formatNumber(ind[key])}</span></div>`);
       }
       if (activeIndicators.has('rsi')) {
         rows.push(`<div class="tt-row"><span class="tt-label" style="color:${indColors.rsi}">RSI (${cfg("rsi").period})</span><span>${ind.rsi !== undefined ? ind.rsi.toFixed(2) : '-'}</span></div>`);
@@ -850,6 +848,7 @@
       e.stopPropagation();
       indColors = { ...defaultColors };
       resetAverageColors();
+      if(custom.bb){for(const part of ['upper','mid','lower'])delete custom.bb[part+'Color'];try{localStorage.setItem('stock_indicator_options',JSON.stringify(custom));}catch{}}
       localStorage.setItem(STORAGE_KEY_COLORS, JSON.stringify(indColors));
       indColorInputs.forEach((inp) => {
         const key = inp.dataset.ind;
@@ -980,23 +979,39 @@
     chartContainer.addEventListener('pointermove',vpSchedule);chartContainer.addEventListener('wheel',vpSchedule);window.addEventListener('pointerup',vpSchedule);
     setInterval(()=>{if(activeIndicators.has('vp'))vpSchedule();},250);
 
-    const defaults = Object.fromEntries(Object.entries({ma5:5,ma20:20,ma50:50,ma200:200,ma400:400,ma800:800,vwma100:100,bb:20,rsi:14}).map(([k,period])=>[k,{period,width:1,style:0,...(k==='bb'?{mult:2}:k==='rsi'?{high:70,low:30}:{})}]));
+    const defaults = Object.fromEntries(Object.entries({ma5:5,ma20:20,ma50:50,ma200:200,ma400:400,ma800:800,vwma100:100,bb:20,rsi:14}).map(([k,period])=>[k,{period,width:1,style:0,...(k==='bb'?{mult:2,upperOn:1,midOn:1,lowerOn:1,upperColor:'#ef5350',midColor:'#a879e6',lowerColor:'#26a69a',upperWidth:1,midWidth:1,lowerWidth:1,upperStyle:0,midStyle:2,lowerStyle:0}:k==='rsi'?{high:70,low:30}:{})}]));
     const oscBase={signal:9,signalMethod:0,mainOn:1,signalOn:1,histOn:0,zeroOn:1,mainColor:'#a879e6',signalColor:'#e5ae35',signalWidth:1,signalStyle:0,histUp:'#ef5350',histDown:'#26a69a',height:110,width:1,style:0};
-    Object.assign(defaults.rsi,oscBase,{zeroOn:0,midOn:1,highOn:1,lowOn:1});defaults.macd={...oscBase,short:12,long:26,method:1,histOn:1,mainColor:'#4285d4'};defaults.mao={...oscBase,short:5,long:20,signal:10,method:0,mainColor:'#35b99a'};
+    Object.assign(defaults.rsi,oscBase,{zeroOn:0,midOn:1,highOn:1,lowOn:1});defaults.macd={...oscBase,short:12,long:26,method:1,histOn:1,mainColor:'#4285d4'};defaults.mao={...oscBase,short:5,long:20,signal:10,method:0,mainColor:'#35b99a',mainOn:0,signalOn:0,histOn:1,histUp:'#e59a50',histDown:'#4db8d3',displayVersion:2};
     defaults.vol={up:'#ef5350',down:'#26a69a',alpha:45,height:90};
     let custom={};try{custom=JSON.parse(localStorage.getItem('stock_indicator_options')||'{}')||{}}catch(e){}
-    const cfg=k=>({...defaults[k],...custom[k]});
+    if(custom.mao&&custom.mao.displayVersion!==2){
+      const old=custom.mao;
+      if((old.mainOn??1)===1&&(old.signalOn??1)===1&&(old.histOn??0)===0)Object.assign(old,{mainOn:0,signalOn:0,histOn:1});
+      if(old.histUp==='#ef5350')delete old.histUp;if(old.histDown==='#26a69a')delete old.histDown;
+      old.displayVersion=2;try{localStorage.setItem('stock_indicator_options',JSON.stringify(custom));}catch{}
+    }
+    const cfg=k=>{
+      const c={...defaults[k],...custom[k]};
+      if(k==='bb'&&custom.bb)for(const part of ['upper','mid','lower']){
+        if(custom.bb[part+'Width']===undefined&&custom.bb.width!==undefined)c[part+'Width']=custom.bb.width;
+        if(custom.bb[part+'Style']===undefined&&custom.bb.style!==undefined)c[part+'Style']=part==='mid'&&custom.bb.style===0?2:custom.bb.style;
+      }
+      if(k==='bb')for(const part of ['upper','mid','lower']){
+        if(!/^#[0-9a-f]{6}$/i.test(c[part+'Color']))c[part+'Color']=defaults.bb[part+'Color'];
+      }
+      return c;
+    };
     const avgPeriods=[5,20,50,100,200,400,800],avgKinds=['maGroup','vwmaGroup'];
     const avgPalette={maGroup:['#f5c542','#e91e63','#4caf50','#29b6f6','#ab47bc','#ff7043','#8d6e63'],vwmaGroup:['#efc44a','#ec85b2','#66cf91','#00e5ff','#c39af2','#ff9260','#91a6b7']};
-    const avgStorage='stock_average_groups_v1';
-    function defaultAverageLines(kind){return avgPeriods.map((period,i)=>({period,enabled:true,color:avgPalette[kind][i],width:1,style:0}));}
+    const avgStorage='stock_average_groups_v2';
+    function defaultAverageLines(kind){return avgPeriods.map((period,i)=>({period,enabled:false,color:avgPalette[kind][i],width:1,style:0}));}
     function sanitizeAverageLines(kind,lines){
       if(!Array.isArray(lines))return defaultAverageLines(kind);
       const out=[],used=new Set();
       for(const entry of lines){
         if(!entry||typeof entry!=='object')continue;
         const p=Number(entry.period);if(!Number.isInteger(p)||p<1||p>5000||used.has(p))continue;
-        used.add(p);out.push({period:p,enabled:entry.enabled!==false,color:/^#[0-9a-f]{6}$/i.test(entry.color)?entry.color:avgPalette[kind][out.length%7],width:[1,2,3,4].includes(Number(entry.width))?Number(entry.width):1,style:[0,1,2].includes(Number(entry.style))?Number(entry.style):0});
+        used.add(p);out.push({period:p,enabled:entry.enabled===true,color:/^#[0-9a-f]{6}$/i.test(entry.color)?entry.color:avgPalette[kind][out.length%7],width:[1,2,3,4].includes(Number(entry.width))?Number(entry.width):1,style:[0,1,2].includes(Number(entry.style))?Number(entry.style):0});
         if(out.length>=30)break;
       }
       return out;
@@ -1008,14 +1023,15 @@
         const old=custom[k],p=Number(old?.period??defaults[k].period);
         if(!old&&indColors[k]===defaultColors[k])continue;
         let target=lines.find(l=>l.period===p);
-        if(!target){target={period:p,enabled:true,color:indColors[k],width:1,style:0};lines.push(target);}
+        if(!target){target={period:p,enabled:false,color:indColors[k],width:1,style:0};lines.push(target);}
         target.color=indColors[k];if(old){target.width=old.width??1;target.style=old.style??0;}
       }
       return sanitizeAverageLines(kind,lines);
     }
-    let avgSaved={};try{avgSaved=JSON.parse(localStorage.getItem(avgStorage)||'{}')||{};}catch{}
+    let avgSaved={},legacyAvg=false;try{const raw=localStorage.getItem(avgStorage);legacyAvg=raw===null;avgSaved=JSON.parse(raw??localStorage.getItem('stock_average_groups_v1')??'{}')||{};}catch{}
     const avgGroups=Object.fromEntries(avgKinds.map(kind=>[kind,Array.isArray(avgSaved[kind])?sanitizeAverageLines(kind,avgSaved[kind]):migrateAverageLines(kind)]));
     function persistAverageGroups(){try{localStorage.setItem(avgStorage,JSON.stringify(avgGroups));}catch{}}
+    if(legacyAvg){for(const kind of avgKinds)for(const line of avgGroups[kind])line.enabled=false;persistAverageGroups();}
     function resetAverageColors(){for(const kind of avgKinds)avgGroups[kind].forEach((l,i)=>{const slot=avgPeriods.indexOf(l.period);l.color=avgPalette[kind][slot>=0?slot:i%7];});persistAverageGroups();}
     function updateAverageSeries(){
       const required=new Map();
@@ -1030,9 +1046,10 @@
         ser.setData(data);averageValues.set(key,indexSeriesMap(data));
       }
     }
-    const seriesByKey={bb:[bbUpperSeries,bbMidSeries,bbLowerSeries],rsi:[rsiSeries]};
+    const seriesByKey={rsi:[rsiSeries]};
+    function applyBBStyles(){const c=cfg('bb');for(const [part,ser] of [['upper',bbUpperSeries],['mid',bbMidSeries],['lower',bbLowerSeries]])ser.applyOptions({color:c[part+'Color'],lineWidth:c[part+'Width'],lineStyle:c[part+'Style'],visible:!!c[part+'On']});}
     let rsiLines=[];
-    function applyStyles(){for(const [k,arr] of Object.entries(seriesByKey)){const c=cfg(k);arr.forEach((ser,i)=>ser.applyOptions({lineWidth:c.width,lineStyle:k==='bb'&&i===1&&c.style===0?2:c.style}));}rsiLines.forEach(l=>rsiSeries.removePriceLine(l));rsiLines=[];if(false)for(const [price,title] of [[cfg('rsi').high,'과매수'],[cfg('rsi').low,'과매도']])rsiLines.push(rsiSeries.createPriceLine({price,title,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true}));}
+    function applyStyles(){applyBBStyles();for(const [k,arr] of Object.entries(seriesByKey)){const c=cfg(k);arr.forEach((ser,i)=>ser.applyOptions({lineWidth:c.width,lineStyle:k==='bb'&&i===1&&c.style===0?2:c.style}));}rsiLines.forEach(l=>rsiSeries.removePriceLine(l));rsiLines=[];if(false)for(const [price,title] of [[cfg('rsi').high,'과매수'],[cfg('rsi').low,'과매도']])rsiLines.push(rsiSeries.createPriceLine({price,title,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true}));}
     const dialog=document.createElement('dialog');dialog.id='indicatorDialog';document.body.append(dialog);
     dialog.innerHTML='<div class="dialog-head"><strong id="settingTitle"></strong><button type="button" id="settingClose" aria-label="닫기">✕</button></div><div id="settingBody"></div><div class="dialog-foot"><button type="button" id="settingReset">기본값 복원</button><button type="button" id="settingApply">완료</button></div>';
     const body=document.getElementById('settingBody'), rows={}, labels={}, vpRows=[];
@@ -1041,7 +1058,7 @@
     for(const id of vpIds){const row=vpGet(id).closest('.ind-row');if(!vpRows.includes(row))vpRows.push(row);}
     const parking=document.createElement('div');parking.hidden=true;document.body.append(parking);vpRows.forEach(r=>parking.append(r));
     const cpDefaults={"cpLine": true, "cpPrice": true, "cpAuto": true, "cpColor": "#ef5350", "cpWidth": "1", "cpStyle": "2"};const cpRows=Object.keys(cpDefaults).map(id=>vpGet(id).closest('.ind-row'));cpRows.forEach(r=>parking.append(r));function cpApply(){candleSeries.applyOptions({priceLineVisible:vpGet('cpLine').checked,lastValueVisible:vpGet('cpPrice').checked,priceLineColor:vpGet('cpAuto').checked?'':vpGet('cpColor').value,priceLineWidth:Math.max(1,Math.min(4,Number(vpGet('cpWidth').value)||1)),priceLineStyle:Number(vpGet('cpStyle').value)});}for(const id of Object.keys(cpDefaults)){const el=vpGet(id);try{const v=localStorage.getItem('stock_'+id);if(v!==null){if(el.type==='checkbox')el.checked=v==='true';else el.value=v;}}catch(e){}el.addEventListener('input',()=>{try{localStorage.setItem('stock_'+id,el.type==='checkbox'?el.checked:el.value);}catch(e){}cpApply();});}cpApply();document.getElementById('cpGear').onclick=()=>{restoreColor();selected='cp';renderSettings();dialog.showModal();};let selected='';
-    function labelFor(k){if(k==='maGroup')return '이동평균선 (MA)';if(k==='vwmaGroup')return '거래가중 (VWMA)';const c=cfg(k);return (k==='macd'||k==='mao')?k.toUpperCase()+' ('+c.short+', '+c.long+', '+c.signal+')':k.startsWith('ma')?'MA '+c.period:k==='vwma100'?'거래가중 '+c.period+' (VWMA)':k==='bb'?'볼린저 밴드 ('+c.period+', '+c.mult+')':k==='rsi'?'RSI ('+c.period+', '+c.signal+')':k==='vol'?'거래량':'매물대 (추정 거래량)';}
+    function labelFor(k){if(k==='maGroup')return '이동평균선 (MA)';if(k==='vwmaGroup')return '거래가중 (VWMA)';const c=cfg(k);return k==='mao'?'MAO ('+c.short+', '+c.long+(c.signalOn?', '+c.signal:'')+')':k==='macd'?k.toUpperCase()+' ('+c.short+', '+c.long+', '+c.signal+')':k.startsWith('ma')?'MA '+c.period:k==='vwma100'?'거래가중 '+c.period+' (VWMA)':k==='bb'?'볼린저 밴드 ('+c.period+', '+c.mult+')':k==='rsi'?'RSI ('+c.period+', '+c.signal+')':k==='vol'?'거래량':'매물대 (추정 거래량)';}
     function refreshLabels(){for(const [k,l] of Object.entries(labels))l.textContent=labelFor(k);}
     function save(){try{localStorage.setItem('stock_indicator_options',JSON.stringify(custom));}catch(e){}refreshLabels();applyStyles();applyIndicators();vpSchedule();}
     function field(label,key,type,min,max,step,options){const row=document.createElement('div');row.className='ind-row';const l=document.createElement('label');l.textContent=label;const el=document.createElement(options?'select':'input');el.id='setting_'+key;l.htmlFor=el.id;if(options){for(const [v,t] of options)el.add(new Option(t,v));}else{el.type=type;if(min!=null)el.min=min;if(max!=null)el.max=max;if(step!=null)el.step=step;}el.value=cfg(selected)[key];el.addEventListener('change',()=>{let v=type==='color'?el.value:Number(el.value);if(type!=='color'&&(!el.value||!Number.isFinite(v)||!el.checkValidity())){el.value=cfg(selected)[key];return;}if(selected==='rsi'&&((key==='high'&&v<=cfg(selected).low)||(key==='low'&&v>=cfg(selected).high))){el.value=cfg(selected)[key];return;}custom[selected]={...cfg(selected),[key]:v};save();});row.append(l,el);body.append(row);}
@@ -1072,7 +1089,18 @@
       };
       draw();body.append(add);
     }
-    function renderSettings(){cpRows.forEach(r=>parking.append(r));vpRows.forEach(r=>parking.append(r));body.replaceChildren();document.getElementById('settingTitle').textContent=labelFor(selected)+' 설정';if(selected==='cp'){document.getElementById('settingTitle').textContent='현재가 설정';cpRows.forEach(r=>body.append(r));return;}if(selected==='vp'){vpRows.forEach(r=>body.append(r));const pick=document.createElement('button');pick.textContent='차트에서 직접 범위 선택';pick.onclick=()=>{vpGet('vpMode').value='custom';vpGet('vpMode').dispatchEvent(new Event('input'));const cb=Array.from(indCheckboxes).find(c=>c.value==='vp');if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change'));}dialog.close();vpBegin();};body.append(pick);return;}if(avgKinds.includes(selected)){renderAverageSettings(selected);return;}if(['rsi','macd','mao'].includes(selected)){oscSettings();return;}if(selected==='vol'){field('상승봉 색상','up','color');field('하락봉 색상','down','color');field('불투명도 (%)','alpha','number',10,100,1);return;}field('계산 기간','period','number',1,5000,1);if(selected==='bb')field('표준편차','mult','number',0.1,10,0.1);if(selected==='rsi'){field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);}field('선 두께','width','number',1,4,1);field('선 스타일','style','number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);const color=rows[selected].querySelector('.ind-color');if(color){const r=document.createElement('div');r.className='ind-row';r.append('표시 색상',color);body.append(r);color.hidden=false;}}
+    function renderBBSettings(){
+      field('계산 기간','period','number',1,5000,1);
+      field('표준편차','mult','number',0.1,10,0.1);
+      for(const [part,label] of [['upper','상단선'],['mid','중심선'],['lower','하단선']]){
+        const heading=document.createElement('strong');heading.textContent=label;heading.style.cssText='display:block;padding:10px 0 4px;border-top:1px solid #393e4a;margin-top:8px';body.append(heading);
+        field('표시 여부',part+'On','number',null,null,null,[[1,'표시'],[0,'숨기기']]);
+        field('색상',part+'Color','color');
+        field('선 두께',part+'Width','number',1,4,1);
+        field('선 스타일',part+'Style','number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);
+      }
+    }
+    function renderSettings(){cpRows.forEach(r=>parking.append(r));vpRows.forEach(r=>parking.append(r));body.replaceChildren();document.getElementById('settingTitle').textContent=labelFor(selected)+' 설정';if(selected==='cp'){document.getElementById('settingTitle').textContent='현재가 설정';cpRows.forEach(r=>body.append(r));return;}if(selected==='vp'){vpRows.forEach(r=>body.append(r));const pick=document.createElement('button');pick.textContent='차트에서 직접 범위 선택';pick.onclick=()=>{vpGet('vpMode').value='custom';vpGet('vpMode').dispatchEvent(new Event('input'));const cb=Array.from(indCheckboxes).find(c=>c.value==='vp');if(!cb.checked){cb.checked=true;cb.dispatchEvent(new Event('change'));}dialog.close();vpBegin();};body.append(pick);return;}if(avgKinds.includes(selected)){renderAverageSettings(selected);return;}if(selected==='bb'){renderBBSettings();return;}if(['rsi','macd','mao'].includes(selected)){oscSettings();return;}if(selected==='vol'){field('상승봉 색상','up','color');field('하락봉 색상','down','color');field('불투명도 (%)','alpha','number',10,100,1);return;}field('계산 기간','period','number',1,5000,1);if(selected==='bb')field('표준편차','mult','number',0.1,10,0.1);if(selected==='rsi'){field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);}field('선 두께','width','number',1,4,1);field('선 스타일','style','number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);const color=rows[selected].querySelector('.ind-color');if(color){const r=document.createElement('div');r.className='ind-row';r.append('표시 색상',color);body.append(r);color.hidden=false;}}
     function restoreColor(){for(const [k,row] of Object.entries(rows)){const color=Array.from(indColorInputs).find(x=>x.dataset.ind===k);if(color){color.hidden=true;row.append(color);}}}
     for(const cb of indCheckboxes){const k=cb.value,row=cb.closest('.ind-row');rows[k]=row;const label=cb.parentElement;for(const node of [...label.childNodes])if(node.nodeType===3)node.remove();const span=document.createElement('span');label.append(span);labels[k]=span;const gear=document.createElement('button');gear.type='button';gear.className='ind-gear';gear.textContent='⚙';gear.title='지표 설정';gear.setAttribute('aria-label',labelFor(k)+' 설정');row.append(gear);gear.addEventListener('click',()=>{restoreColor();selected=k;renderSettings();dialog.showModal();});}
     restoreColor();refreshLabels();
@@ -1132,8 +1160,8 @@
     function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();scheduleIndicatorDismiss();});}
 
     function smooth(data,n,ema){n=Math.max(1,Math.floor(n));let sum=0,last;const out=[];for(let i=0;i<data.length;i++){sum+=data[i].value;if(i>=n)sum-=data[i-n].value;if(i<n-1)continue;last=ema&&last!==undefined?last+(data[i].value-last)*2/(n+1):sum/n;out.push({time:data[i].time,value:last});}return out;}
-    function updateOscillators(){for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];if(!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig);o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown})));for(const l of o.lines)o.main.removePriceLine(l);o.lines=[];const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.main.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();}
-    function oscSettings(){const k=selected;const toggle=(label,key)=>field(label,key,'number',null,null,null,[[1,'표시'],[0,'숨기기']]);if(k==='rsi'){field('RSI 기간','period','number',2,5000,1);field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);toggle('과매수선','highOn');toggle('중심선','midOn');toggle('과매도선','lowOn');}else{field('단기 기간','short','number',1,5000,1);field('장기 기간','long','number',2,5000,1);field('이동평균 방식','method','number',null,null,null,[[0,'SMA'],[1,'EMA']]);toggle('0 기준선','zeroOn');}field('시그널 기간','signal','number',1,5000,1);field('시그널 계산 방식','signalMethod','number',null,null,null,[[0,'SMA'],[1,'EMA']]);toggle(k.toUpperCase()+'선','mainOn');toggle('시그널선','signalOn');toggle('히스토그램','histOn');field('지표 색상','mainColor','color');field('시그널 색상','signalColor','color');field('히스토그램 상승 색상','histUp','color');field('히스토그램 하락 색상','histDown','color');field('지표 선 두께','width','number',1,4,1);field('시그널 선 두께','signalWidth','number',1,4,1);for(const [label,key] of [['지표 선 스타일','style'],['시그널 선 스타일','signalStyle']])field(label,key,'number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);field('영역 높이 (px)','height','number',55,300,5);}
+    function updateOscillators(){for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];if(!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig);o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(k==='mao'?d.map(x=>({time:x.time,value:x.value,color:x.value>=0?c.histUp:c.histDown})):d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown})));for(const l of o.lines)(o.lineOwner||o.main).removePriceLine(l);o.lines=[];o.lineOwner=c.mainOn?o.main:c.histOn?o.hist:c.signalOn?o.sig:o.main;const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.lineOwner.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();}
+    function oscSettings(){const k=selected;const toggle=(label,key)=>field(label,key,'number',null,null,null,[[1,'표시'],[0,'숨기기']]);if(k==='rsi'){field('RSI 기간','period','number',2,5000,1);field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);toggle('과매수선','highOn');toggle('중심선','midOn');toggle('과매도선','lowOn');}else{field('단기 기간','short','number',1,5000,1);field('장기 기간','long','number',2,5000,1);field('이동평균 방식','method','number',null,null,null,[[0,'SMA'],[1,'EMA']]);toggle('0 기준선','zeroOn');}field('시그널 기간','signal','number',1,5000,1);field('시그널 계산 방식','signalMethod','number',null,null,null,[[0,'SMA'],[1,'EMA']]);toggle(k.toUpperCase()+'선','mainOn');toggle('시그널선','signalOn');toggle(k==='mao'?'MAO 막대 (0 기준)':'히스토그램','histOn');field('지표 색상','mainColor','color');field('시그널 색상','signalColor','color');field(k==='mao'?'양수 막대 색상':'히스토그램 상승 색상','histUp','color');field(k==='mao'?'음수 막대 색상':'히스토그램 하락 색상','histDown','color');field('지표 선 두께','width','number',1,4,1);field('시그널 선 두께','signalWidth','number',1,4,1);for(const [label,key] of [['지표 선 스타일','style'],['시그널 선 스타일','signalStyle']])field(label,key,'number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);field('영역 높이 (px)','height','number',55,300,5);}
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
     const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:{pinch:true,axisPressedMouseMove:{time:true,price:true}},layout:{panes:{enableResize:!mobileLayout.matches}}});
@@ -1185,7 +1213,20 @@
       }
       const validPoint=p=>p&&((typeof p.time==='number'&&Number.isFinite(p.time))||typeof p.time==='string')&&Number.isFinite(p.offset)&&Number.isFinite(p.price);
       const activeShape=()=>locked?undefined:shapes.find(s=>s.id===selectedId);
-      const save=()=>{if(key)put(key,shapes);};
+      const undoHistories=new Map();
+      let committedSnapshot='[]';
+      function history(){return undoHistories.get(key)||[];}
+      function syncUndo(){const b=el('drawUndo');b.disabled=locked||!key||!history().length;b.title=locked?'전체 도형 고정을 해제한 후 실행 취소할 수 있습니다.':'직전 도형 작업 실행 취소 (Ctrl+Z)';}
+      const save=(record=true)=>{
+        if(!key)return;
+        const next=JSON.stringify(shapes);
+        if(record&&next!==committedSnapshot){
+          const h=history();h.push(committedSnapshot);if(h.length>30)h.shift();
+          undoHistories.delete(key);undoHistories.set(key,h);
+          if(undoHistories.size>20)undoHistories.delete(undoHistories.keys().next().value);
+        }
+        committedSnapshot=next;put(key,shapes);syncUndo();
+      };
       const getPlot=()=>({w:Math.max(0,ts.width()),h:Math.max(0,chart.panes()[0]?.getHeight()||0)});
       function syncControls(){
         if(!activeShape())selectedId='';
@@ -1193,7 +1234,7 @@
           el('draw'+id).disabled=locked||!key||!currentData.length;
           el('draw'+id+'Gear').disabled=locked;
         }
-        el('drawClearAll').disabled=locked||!key||!shapes.length;
+        el('drawClearAll').disabled=locked||!key||!shapes.length;syncUndo();
         el('drawClearAll').title=locked?'전체 고정을 해제한 후 삭제할 수 있습니다.':'현재 종목·시간봉의 도형 모두 삭제';
         el('drawLockAll').setAttribute('aria-pressed',String(locked));
         el('drawLockIcon').textContent=locked?'🔒':'🔓';
@@ -1225,6 +1266,12 @@
         cancel();shapes=[];selectedId='';editing=null;save();syncControls();
         const {w,h}=getPlot();positionSelection(w,h);
       }
+      function undoDrawing(){
+        if(locked||!key||!history().length)return;
+        cancel();if(dialog.open)dialog.close();
+        selectedId='';editing=null;shapes=JSON.parse(history().pop());
+        save(false);syncControls();const {w,h}=getPlot();positionSelection(w,h);
+      }
       function setMode(type){
         if(locked||!key||!currentData.length)return;
         // Cancel an unfinished volume-profile range adjustment without losing its preceding range.
@@ -1234,7 +1281,7 @@
       }
       function gestureVPReset(){vpFinish();}
       function clearContext(){
-        cancel();key=null;shapes=[];selectedId='';syncControls();
+        cancel();key=null;shapes=[];committedSnapshot='[]';selectedId='';syncControls();
       }
       function load(symbol,tf){
         cancel();key=shapesKey+encodeURIComponent(symbol)+':'+encodeURIComponent(tf);
@@ -1249,7 +1296,7 @@
             if(shape.a.time!==a.time||shape.a.offset!==0||shape.b.time!==a.time||shape.b.offset!==0){shape.a={...a};shape.b={...a};adjusted=true;}
           }
         }
-        if(adjusted)save();
+        committedSnapshot=JSON.stringify(shapes);if(adjusted)save(false);
         selectedId='';syncControls();
       }
       function barSpacing(){
@@ -1772,10 +1819,12 @@
       document.addEventListener('click',e=>{if(!wrapper.contains(e.target)){closeMenu();toggle.classList.toggle('active',!!mode);}});
       indToggleBtn.addEventListener('click',()=>{closeMenu();toggle.classList.toggle('active',!!mode);});
       el('drawClearAll').onclick=clearAllDrawings;
+      el('drawUndo').onclick=undoDrawing;
       el('drawLockAll').onclick=()=>setLocked(!locked);
       for(const [type,id] of Object.entries(ids)){el('draw'+id).onclick=()=>setMode(type);el('draw'+id+'Gear').onclick=()=>openOptions(type);}
       document.addEventListener('keydown',e=>{
         if(dialog.open||document.getElementById('indicatorDialog').open||e.target?.matches?.('input,textarea,select,[contenteditable]'))return;
+        if(!locked&&!mode&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&history().length){e.preventDefault();undoDrawing();return;}
         if(e.key==='Escape'){if(editDrag)finishEdit(false);else if(mode)cancel();else if(selectedId)pickShape('');}
         if(!locked&&(e.key==='Delete'||e.key==='Backspace')&&selectedId&&!mode){e.preventDefault();deleteSelection();}
       });
