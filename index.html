@@ -2155,13 +2155,30 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
         leader.style.top=Math.min(center,y)+'px';leader.style.height=Math.abs(center-y)+'px';
       }
     }
-    // Quote/position card is anchored to the plot's top-right corner,
-    // not a candle or a price coordinate. Keep the price axis and tool rail clear.
+    // Keep the card vertically fixed at the top and use the empty space
+    // five candle intervals to the right of the most recent candle.
+    // Fall back to the top-right corner if that candle or space is unavailable.
+    const positionPanelGapBars=5;
     function fixedPositionPanelLayout(plotRight,axis,railInset,height,mobile,compact){
       const preferred=mobile?(compact?178:200):220;
       return {left:'auto',right:(axis+railInset+5)+'px',top:'5px',
         maxWidth:Math.max(1,Math.min(preferred,plotRight-10))+'px',
         maxHeight:Math.max(1,height-10)+'px'};
+    }
+    function positionPanelLeft(lastX,spacing,plotRight,cardWidth){
+      if(!Number.isFinite(lastX)||lastX<0||lastX>=plotRight||!Number.isFinite(spacing)||spacing<=0||cardWidth<=0)return null;
+      const x=lastX+positionPanelGapBars*spacing;
+      return x+cardWidth<=plotRight-5?x:null;
+    }
+    function layoutPositionPanel(plotRight,axis,railInset,height){
+      Object.assign(positionPanel.style,fixedPositionPanelLayout(plotRight,axis,railInset,height,mobileLayout.matches,isCompactKakao()));
+      const last=currentData[currentData.length-1],scale=chart.timeScale();
+      if(!last)return;
+      const lastX=scale.timeToCoordinate(last.time);
+      const spacing=scale.options().barSpacing;
+      const width=positionPanel.offsetWidth;
+      const x=positionPanelLeft(lastX,spacing,plotRight,width);
+      if(x!==null)positionPanel.style.right=(axis+railInset+plotRight-x-width)+'px';
     }
     function updatePositionRail(){
       positionRailFrame=0;
@@ -2197,7 +2214,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
         placePositionLabel(v,center,right,candleSeries.priceToCoordinate(v.def.price));
       }
       if(!positionPanel.hidden){
-        Object.assign(positionPanel.style,fixedPositionPanelLayout(plotRight,axis,railInset,h,mobileLayout.matches,isCompactKakao()));
+        layoutPositionPanel(plotRight,axis,railInset,h);
       }
       const more=posEl('positionRailOverflow');more.hidden=!packed.overflow;
       more.textContent='가격선 '+packed.overflow+'개 더 보기';
@@ -2622,9 +2639,25 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     function refreshBlocked(){
       return loadingChart||mobilePaneDrag!==null||activePlotPointers.size>0||drawingTools.isBusy()||positionDrag||positionPickField||positionQuickState||vpPhase||gesture||adjust>=0||document.querySelector('dialog[open]');
     }
+    function initialPositionRange(length,plotWidth,railWidth,cardWidth){
+      // Reserve enough empty space for the whole card plus the five-bar gap.
+      // Avoid consuming too much of a narrow chart; never force a new range
+      // during regular pan/zoom or an automatic refresh of the same symbol.
+      const reserved=railWidth+cardWidth+16;
+      if(length<1||plotWidth<reserved*2.5)return null;
+      const extra=Math.ceil((length+positionPanelGapBars)*plotWidth/(plotWidth-reserved)-length)+1;
+      return {from:-0.5,to:length-1+extra};
+    }
     function fitInitialChartRange(data){
       const scale=chart.timeScale(), count=100;
-      if(!mobileLayout.matches||data.length<=count){scale.fitContent();return;}
+      if(!mobileLayout.matches||data.length<=count){
+        scale.fitContent();
+        if(!mobileLayout.matches&&!positionPanel.hidden){
+          const range=initialPositionRange(data.length,scale.width(),quickDrawInset(),Math.max(220,positionPanel.offsetWidth));
+          if(range)scale.setVisibleLogicalRange(range);
+        }
+        return;
+      }
       scale.setVisibleLogicalRange({from:data.length-count,to:data.length-1+3});
     }
     function applyRefreshedCandles(data,symbol,tf){
