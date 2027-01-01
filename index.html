@@ -602,6 +602,28 @@
 #indicatorDialog .divergence-option-head{margin:12px 0 4px;padding:9px 6px 5px;border-top:1px solid var(--border);font-size:15px;color:var(--strong)}
 #indicatorDialog .divergence-option-note{display:block;font-size:12px;line-height:1.55;color:var(--muted2);padding:5px 6px 9px}
 @media(min-width:901px){#drawMenu{max-height:min(72vh,650px);max-height:min(72dvh,650px);overflow-y:auto;overscroll-behavior:contain}}
+/* Keep lower-indicator navigation separate from the time axis. */
+#chartWrapper{display:flex;flex-direction:column}
+#chartMainWrap{flex:1 1 0%;min-height:0;height:auto!important}
+#lowerPanePager{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;height:34px;box-sizing:border-box;border-top:1px solid var(--border);background:var(--panel);color:var(--text);padding:2px 8px;touch-action:manipulation}
+#lowerPanePager[hidden]{display:none!important}
+#lowerPanePager button{flex:0 0 38px;min-height:27px;border:1px solid var(--border);border-radius:5px;background:var(--control);color:var(--text);font-weight:600;cursor:pointer}
+#lowerPanePager button:disabled{opacity:.35;cursor:default}
+#lowerPanePager span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
+@media(max-width:700px),(max-width:900px) and (pointer:coarse){#lowerPanePager{height:40px}#lowerPanePager button{flex-basis:48px;min-height:34px}#lowerPanePager span{font-size:13px}}
+#pcPaneLimitRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row;cursor:default}
+#pcPaneLimitRow .stock-slider{flex:0 1 140px}
+#pcPaneLimitRow .stock-slider-value{min-width:33px}
+#chartRefreshSettings{cursor:default;display:flex;flex-direction:column;gap:8px}
+.refresh-setting-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#chartRefreshSettings input[type=checkbox]{width:19px;height:19px;accent-color:#2962ff}
+#chartRefreshSettings select,#refreshSettingsNow{border:1px solid var(--border);background:var(--control);color:var(--text);border-radius:5px;padding:5px 8px;min-height:29px;cursor:pointer}
+.chart-refresh-row{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0;font-size:10px;color:var(--text)}
+#chartRefreshStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#chartRefreshStatus[data-error="true"]{color:var(--danger)}
+#chartRefreshNow{width:25px;min-height:23px;flex:0 0 auto;border:1px solid var(--border);border-radius:4px;background:var(--control);color:var(--text);font-size:16px;line-height:1;cursor:pointer;padding:0}
+#chartRefreshNow:disabled{opacity:.45}
+@media(max-width:700px),(max-width:900px) and (pointer:coarse){#chartRefreshNow{min-height:28px;width:28px}#chartRefreshSettings select,#refreshSettingsNow{min-height:36px}}
 </style>
 </head>
 <body>
@@ -675,6 +697,7 @@
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawLockAll" aria-pressed="false"><span class="draw-tool-icon" id="drawLockIcon" aria-hidden="true">🔓</span><span>전체 도형 고정</span><span id="drawLockState" class="draw-lock-state">꺼짐</span></button></div>
         <div class="ind-row draw-manage-row"><label class="ind-item" id="drawShareLabel"><input type="checkbox" id="drawShare" disabled><span>공유</span><span id="drawShareState">시간봉별</span></label></div>
         <div class="draw-menu-separator" aria-hidden="true"></div>
+        <div class="ind-row"><button type="button" class="draw-choice" id="drawMeasure"><span class="draw-tool-icon" aria-hidden="true">%</span>등락률 측정 (종가)</button><button type="button" class="ind-gear" id="drawMeasureGear" aria-label="등락률 측정 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawRect"><span class="draw-icon rect"></span>사각형</button><button type="button" class="ind-gear" id="drawRectGear" aria-label="사각형 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawEllipse"><span class="draw-icon ellipse"></span>타원</button><button type="button" class="ind-gear" id="drawEllipseGear" aria-label="타원 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongRect"><span class="draw-icon rect long"></span>긴 사각형</button><button type="button" class="ind-gear" id="drawLongRectGear" aria-label="긴 사각형 기본 설정">⚙</button></div>
@@ -707,6 +730,15 @@
   <dialog id="mainSettings" aria-labelledby="mainSettingsTitle">
     <div class="stock-dialog-head"><strong id="mainSettingsTitle">설정</strong><button type="button" id="mainSettingsClose" aria-label="닫기">✕</button></div>
     <div class="stock-settings-scroll">
+    <div class="stock-setting-action" id="pcPaneLimitRow">
+      <label for="pcPaneLimit"><strong>PC 하단 지표 표시 개수</strong></label>
+      <span class="stock-slider"><input type="range" id="pcPaneLimit" min="1" max="4" step="1" value="3"><output id="pcPaneLimitValue" class="stock-slider-value">3개</output></span>
+    </div>
+    <div class="stock-setting-action" id="chartRefreshSettings">
+      <div class="refresh-setting-row"><label for="autoRefreshOn"><strong>차트 자동 갱신</strong></label><input id="autoRefreshOn" type="checkbox" checked></div>
+      <div class="refresh-setting-row"><label for="autoRefreshInterval">확인 주기</label><select id="autoRefreshInterval"><option value="30">30초</option><option value="60" selected>1분</option><option value="180">3분</option><option value="300">5분</option></select></div>
+      <button type="button" id="refreshSettingsNow">즉시 갱신</button>
+    </div>
     <button type="button" class="stock-setting-action" id="goAdmin"><strong>운영 권한</strong><small>종목 추가 및 데이터 수집</small></button>
     <button type="button" class="stock-setting-action" id="backupExport"><strong>설정 백업 다운로드</strong><small>지표, 도형, 진입가·익절·손절, 테마 저장</small></button>
     <button type="button" class="stock-setting-action" id="backupImport"><strong>설정 파일 불러오기</strong><small>백업 파일로 이전 설정 복원</small></button>
@@ -717,6 +749,7 @@
     <section id="positionPanel" aria-label="종목 현재가 및 평가손익">
       <div class="position-quote"><span>현재가</span><strong id="positionQuote">—</strong><button type="button" id="positionEdit" disabled title="진입가·수량·익절가·손절가 설정" aria-label="진입가 및 수량 설정">⚙</button></div>
       <div id="positionAsOf">저장된 시세 기준</div>
+      <div class="chart-refresh-row"><span id="chartRefreshStatus" role="status" aria-live="polite">갱신 대기</span><button type="button" id="chartRefreshNow" aria-label="차트 즉시 갱신" title="차트 즉시 갱신">↻</button></div>
       <div id="positionEntrySummary">진입가·수량 미설정</div>
       <div class="position-result"><span id="positionPnlLabel">세전 손익</span> <strong id="positionPnl">—</strong> <strong id="positionReturn">—</strong></div>
       <div class="position-quick-actions" aria-label="가격선 추가">
@@ -1113,7 +1146,8 @@
 
     function applyIndicators() {
       const hasRsi = activeIndicators.has('rsi');
-      const hasVol = activeIndicators.has('vol');
+      const visibleLower = reconcileLowerPanes();
+      const hasVol = visibleLower.includes('vol');
 
       candleSeries.priceScale().applyOptions({scaleMargins:{top:.06,bottom:.08}});
       if(hasVol&&!volumeSeries){
@@ -1121,7 +1155,7 @@
         volumeSeries.priceScale().applyOptions({scaleMargins:{top:.12,bottom:0}});
       }else if(!hasVol&&volumeSeries){chart.removeSeries(volumeSeries);volumeSeries=null;}
       if(volumeSeries&&!mobileLayout.matches){const p=chart.panes().find(p=>p.getSeries().includes(volumeSeries));p?.setHeight?.(Math.min(100,Math.max(40,chartContainer.clientHeight*.18)));}
-      updateOscillators();
+      updateOscillators(visibleLower);
       updateAverageSeries();
       updateIchimoku();
 
@@ -1277,9 +1311,9 @@
       }
       return [...years.values()];
     }
-    async function fetchChartCandles(symbol,tf){
+    async function fetchChartCandles(symbol,tf,options={}){
       async function read(period){
-        const res=await fetch(`./data/${symbol}_${period}.json`,{cache:'no-store'});
+        const res=await fetch(`./data/${symbol}_${period}.json`,{cache:options.cache||'no-store',signal:options.signal});
         if(!res.ok)throw new Error(`데이터 파일을 찾을 수 없습니다: ${symbol}_${period}.json`);
         return res.json();
       }
@@ -1287,7 +1321,7 @@
       try{
         const annual=aggregateYearly(await read('1M'));
         if(annual.length)return annual;
-      }catch(e){console.warn('월봉 년봉 집계 실패, 일봉으로 집계합니다.',e);}
+      }catch(e){if(options.signal?.aborted)throw e;console.warn('월봉 년봉 집계 실패, 일봉으로 집계합니다.',e);}
       const annual=aggregateYearly(await read('1d'));
       if(!annual.length)throw new Error('년봉을 표시할 월봉 또는 일봉 데이터가 없습니다.');
       return annual;
@@ -1389,8 +1423,8 @@
       const rate=net?positionSigned(net.rate)+'%':'—';
       v.qty.textContent=quantity;v.price.textContent=price;v.projected.textContent=info;v.rate.textContent=rate;
       showPositionTone(v.projected,net?.pnl);showPositionTone(v.rate,net?.rate);
-      v.handle.title=v.def.name+' · '+quantity+' / '+price+' · '+(isUS(positionSymbol)?(hasPositionFees(positionData)?'거래비용 반영 손익 ':'비용 전 손익 '):'예상 순손익 ')+info+' ('+rate+') · 클릭 수량 설정, 드래그 가격 변경';
-      v.handle.setAttribute('aria-label',v.handle.title);
+      v.handle.removeAttribute('title');
+      v.handle.setAttribute('aria-label',v.def.name+' · '+quantity+' / '+price+' · '+info+' ('+rate+')');
     }
     function syncPositionLines(){
       cancelPositionDrag(false);
@@ -1408,7 +1442,7 @@
         const rate=document.createElement('span');rate.className='position-grip-rate';
         projection.append(projected,rate);handle.append(caption,projection);
         const leader=document.createElement('span');leader.className='position-grip-leader';leader.style.setProperty('--grip-color',def.color);leader.hidden=true;
-        const remove=document.createElement('button');remove.type='button';remove.className='position-grip-delete';remove.textContent='×';remove.title=def.name+' 삭제';remove.setAttribute('aria-label',def.name+' 삭제');remove.hidden=true;
+        const remove=document.createElement('button');remove.type='button';remove.className='position-grip-delete';remove.textContent='×';remove.title='삭제';remove.setAttribute('aria-label',def.name+' 삭제');remove.hidden=true;
         handle.dataset.kind=def.kind;positionRail.append(leader,handle,remove);
         const v={def,line,handle,qty,price,projected,rate,leader,remove};positionLines.push(v);refreshPositionGrip(v);bindPositionDrag(v);
         remove.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -1837,9 +1871,166 @@
     positionPicker.addEventListener('pointercancel',()=>positionPickTap=null);
     window.addEventListener('resize',sizePositionPicker);
     window.addEventListener('keydown',e=>{if(e.key==='Escape'&&positionPickField){e.preventDefault();cancelPositionPick();}else if(e.key==='Escape'&&positionQuickState){e.preventDefault();closePositionQuickEditor();}});
-    let requestId = 0;
+    let requestId = 0,loadingChart=false,loadedChartKey='',refreshController=null,lastAppliedAt=0;
+    const chartDataKey=(symbol,tf)=>symbol+'|'+tf;
+    const autoRefreshKey='stock_chart_auto_refresh_v1';
+    function normalizedRefreshConfig(raw){
+      const interval=Number(raw?.interval);
+      return {enabled:raw?.enabled!==false,interval:[30,60,180,300].includes(interval)?interval:60};
+    }
+    let refreshConfig=normalizedRefreshConfig(null);
+    try{refreshConfig=normalizedRefreshConfig(JSON.parse(localStorage.getItem(autoRefreshKey)||'null'));}catch{}
+    let refreshTimer=0,refreshPendingManual=false;
+    const refreshStatus=document.getElementById('chartRefreshStatus'),refreshNow=document.getElementById('chartRefreshNow');
+    const refreshOn=document.getElementById('autoRefreshOn'),refreshInterval=document.getElementById('autoRefreshInterval');
+    const clockText=t=>new Date(t).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+    function setRefreshStatus(text,error=false){
+      refreshStatus.textContent=text;refreshStatus.dataset.error=String(error);
+      refreshStatus.title=text+(lastAppliedAt?' · 마지막 데이터 적용 '+clockText(lastAppliedAt):'');
+    }
+    function scheduleRefresh(delay=refreshConfig.interval*1000){
+      clearTimeout(refreshTimer);refreshTimer=0;
+      if(!document.hidden&&(refreshConfig.enabled||refreshPendingManual))refreshTimer=setTimeout(()=>refreshCurrentChart(refreshPendingManual),delay);
+    }
+    function validateRefreshCandles(rows,tf){
+      if(!Array.isArray(rows)||!rows.length)throw new Error('빈 데이터');
+      const intraday=['5m','15m','60m','4h'].includes(tf);
+      let prior=null;
+      for(const r of rows){
+        if(!r||!(intraday?Number.isSafeInteger(r.time):typeof r.time==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.time))||(prior!==null&&r.time<=prior)
+          ||!['open','high','low','close','volume'].every(k=>Number.isFinite(r[k]))||r.volume<0||r.high<Math.max(r.open,r.low,r.close)||r.low>Math.min(r.open,r.close))throw new Error('봉 데이터 형식 오류');
+        prior=r.time;
+      }
+      return rows;
+    }
+    function sameCandles(a,b){
+      if(a.length!==b.length)return false;
+      return a.every((r,i)=>['time','open','high','low','close','volume'].every(k=>r[k]===b[i][k]));
+    }
+    function timeIndexNear(rows,t){
+      if(t===undefined||t===null||!rows.length)return -1;
+      let lo=0,hi=rows.length;
+      while(lo<hi){const mid=(lo+hi)>>>1;if(rows[mid].time<t)lo=mid+1;else hi=mid;}
+      return Math.min(lo,rows.length-1);
+    }
+    function restoredLogicalRange(oldRows,newRows,range){
+      if(!range||!oldRows.length||!newRows.length)return null;
+      // Historical view stays attached to a candle. A chart already at the live
+      // right edge follows newly appended candles without changing zoom.
+      let shift=0;
+      if(range.to>=oldRows.length-2&&range.from<=oldRows.length-1){
+        shift=newRows.length-oldRows.length;
+      }else{
+        const index=Math.max(0,Math.min(oldRows.length-1,Math.floor(range.from)));
+        const near=timeIndexNear(newRows,oldRows[index].time);
+        if(near>=0)shift=near-index;
+      }
+      return {from:range.from+shift,to:range.to+shift};
+    }
+    function refreshDataMap(data){
+      dataByTime=new Map(data.map((c,i)=>[c.time,{candle:c,prevClose:i?data[i-1].close:null}]));
+    }
+    const activePlotPointers=new Set();
+    chartContainer.addEventListener('pointerdown',e=>activePlotPointers.add(e.pointerId),true);
+    const releasePlotPointer=e=>activePlotPointers.delete(e.pointerId);
+    window.addEventListener('pointerup',releasePlotPointer,true);window.addEventListener('pointercancel',releasePlotPointer,true);
+    window.addEventListener('blur',()=>activePlotPointers.clear());
+    function refreshBlocked(){
+      return loadingChart||activePlotPointers.size>0||drawingTools.isBusy()||positionDrag||positionPickField||positionQuickState||vpPhase||gesture||adjust>=0||document.querySelector('dialog[open]');
+    }
+    function applyRefreshedCandles(data,symbol,tf){
+      const old=currentData,range=chart.timeScale().getVisibleLogicalRange();
+      const nextRange=restoredLogicalRange(old,data,range);
+      const oldA=vpA,oldB=vpB,anchorA=old[vpA]?.time,anchorB=old[vpB]?.time;
+      const sameContext=loadedChartKey===chartDataKey(symbol,tf);
+      try{
+        currentData=data;refreshDataMap(data);candleSeries.setData(data);
+        if(sameContext){
+          if(anchorA!==undefined)vpA=timeIndexNear(data,anchorA);
+          if(anchorB!==undefined)vpB=timeIndexNear(data,anchorB);
+          vpUpdateTools();drawingTools.refreshData();
+        }else{vpResetRange();drawingTools.load(symbol,tf);}
+        applyIndicators();hideTooltip();schedulePositionRail();vpSchedule();scheduleDivergenceDraw();
+        if(nextRange&&sameContext)chart.timeScale().setVisibleLogicalRange(nextRange);else chart.timeScale().fitContent();
+      }catch(err){
+        currentData=old;refreshDataMap(old);vpA=oldA;vpB=oldB;
+        try{candleSeries.setData(old);vpUpdateTools();drawingTools.refreshData();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);vpSchedule();}catch{}
+        throw err;
+      }
+      loadedChartKey=chartDataKey(symbol,tf);lastAppliedAt=Date.now();
+    }
+    async function refreshCurrentChart(manual=false){
+      if(manual)refreshPendingManual=true;
+      if(document.hidden){scheduleRefresh();return;}
+      if(!refreshConfig.enabled&&!refreshPendingManual)return;
+      if(refreshController)return; // one request group at a time
+      if(!symbolSelect.value||refreshBlocked()){if(refreshPendingManual)setRefreshStatus('갱신 대기 중');scheduleRefresh(2000);return;}
+      const symbol=symbolSelect.value,tf=currentTf,id=requestId;
+      const controller=new AbortController();refreshController=controller;
+      let retryDelay=null;
+      const timeout=setTimeout(()=>controller.abort(),20000);
+      refreshPendingManual=false;refreshNow.disabled=true;setRefreshStatus('갱신 확인 중');
+      const valid=()=>id===requestId&&symbolSelect.value===symbol&&currentTf===tf&&!controller.signal.aborted;
+      const options={cache:'no-cache',signal:controller.signal};
+      try{
+        const data=validateRefreshCandles(await fetchChartCandles(symbol,tf,options),tf);
+        if(!valid())return;
+        if(refreshBlocked()){if(manual)refreshPendingManual=true;retryDelay=2000;setRefreshStatus('갱신 대기 중');return;}
+        const sameContext=loadedChartKey===chartDataKey(symbol,tf);
+        if(sameContext&&currentData.length&&data[data.length-1].time<currentData[currentData.length-1].time)throw new Error('이전 데이터 응답');
+        let changed=!sameContext||!sameCandles(currentData,data);
+        if(changed)applyRefreshedCandles(data,symbol,tf);
+        const updateQuote=rows=>{
+          if(!valid()||refreshBlocked()||!rows)return false;
+          const q=rows;
+          const prior=positionQuote;
+          if(q&&(!prior||q.order>=prior.order)&&(q.price!==prior?.price||q.order!==prior?.order)){
+            takePositionQuote(q,symbol);return true;
+          }return false;
+        };
+        if(tf==='1d'||tf==='5m')changed=updateQuote(quoteFromCandles(data,tf,symbol))||changed;
+        // The current-price panel must not stay frozen when viewing weekly/monthly data.
+        if(tf!=='5m'){
+          try{const q=await fetchChartCandles(symbol,'5m',options);changed=updateQuote(quoteFromCandles(q,'5m',symbol))||changed;}catch{}
+        }
+        if(valid()&&(!positionQuote||tf!=='1d'&&tf!=='5m')){
+          // If minute data is unavailable, a daily quote may still be newer.
+          if(tf!=='1d'&&(!positionQuote||positionQuote.day<marketDateParts(Date.now(),symbol).day)){
+            try{const q=await fetchChartCandles(symbol,'1d',options);changed=updateQuote(quoteFromCandles(q,'1d',symbol))||changed;}catch{}
+          }
+        }
+        if(id===requestId&&symbolSelect.value===symbol&&currentTf===tf){
+          if(changed)lastAppliedAt=Date.now();
+          setRefreshStatus((changed?'갱신 ':'확인 ')+clockText(Date.now()));
+        }
+      }catch(err){
+        if(id===requestId&&symbolSelect.value===symbol&&currentTf===tf){
+          setRefreshStatus('갱신 실패 · 기존 유지',true);
+        }
+      }finally{
+        clearTimeout(timeout);
+        if(refreshController===controller){
+          refreshController=null;refreshNow.disabled=false;
+          scheduleRefresh(retryDelay??(refreshPendingManual?300:refreshConfig.interval*1000));
+        }
+      }
+    }
+    refreshOn.checked=refreshConfig.enabled;refreshInterval.value=String(refreshConfig.interval);
+    function saveRefreshConfig(){
+      refreshConfig=normalizedRefreshConfig({enabled:refreshOn.checked,interval:refreshInterval.value});
+      try{localStorage.setItem(autoRefreshKey,JSON.stringify(refreshConfig));}catch{}
+      if(!refreshConfig.enabled){setRefreshStatus('자동 갱신 꺼짐');clearTimeout(refreshTimer);}
+      else scheduleRefresh(1000);
+    }
+    refreshOn.onchange=refreshInterval.onchange=saveRefreshConfig;
+    refreshNow.onclick=()=>refreshCurrentChart(true);
+    document.getElementById('refreshSettingsNow').onclick=()=>{document.getElementById('mainSettings').close();refreshCurrentChart(true);};
+    document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(refreshTimer);activePlotPointers.clear();}else if(refreshConfig.enabled||refreshPendingManual)scheduleRefresh(300);});
+    window.addEventListener('online',()=>{if(refreshConfig.enabled)scheduleRefresh(300);});
     async function loadChartData(symbol, tf) {
       if (!symbol) return;
+      clearTimeout(refreshTimer);refreshPendingManual=false;refreshController?.abort();refreshController=null;refreshNow.disabled=false;
+      loadingChart=true;loadedChartKey='';lastAppliedAt=0;setRefreshStatus('불러오는 중');
       closePositionQuickEditor();cancelPositionDrag(false);cancelPositionPick(false);persistLastChart(symbol,tf);setPositionSymbol(symbol,tf);
       candleSeries.applyOptions({priceFormat:{type:'price',precision:2,minMove:0.01}});
       drawingTools.clearContext();clearDivergenceSignals();
@@ -1873,7 +2064,8 @@
         vpSchedule();
         chart.timeScale().fitContent();
         drawingTools.load(symbol,tf);
-        vpSchedule();
+        vpSchedule();loadedChartKey=chartDataKey(symbol,tf);lastAppliedAt=Date.now();
+        setRefreshStatus('갱신 '+clockText(lastAppliedAt));
       } catch (err) {
         if (id !== requestId) return;
         console.error(err);
@@ -1884,8 +2076,9 @@
         candleSeries.setData([]);
         applyIndicators();
         vpSchedule();
+        setRefreshStatus('불러오기 실패',true);
         void chartAlert(isUS(symbol)?err.message+'\n운영 권한에서 해당 미국 종목을 먼저 수집하세요.':err.message,{title:'데이터 불러오기 실패'});
-      }
+      }finally{if(id===requestId){loadingChart=false;scheduleRefresh();}}
     }
 
     const indSearch=document.getElementById('indSearch');
@@ -2577,14 +2770,68 @@
       }
       indicatorStrip.scrollLeft=previousScroll;
     }
-    let paneFrame=0;
+    const lowerKeys=['vol','rsi','macd','mao'],lowerNames={vol:'거래량',rsi:'RSI',macd:'MACD',mao:'MAO'};
+    let lowerPage=0,lowerSignature='',paneFrame=0;
+    const pcPaneLimitKey='stock_pc_pane_limit_v1';
+    function normalizePcPaneLimit(v){const n=Number(v);return Number.isInteger(n)&&n>=1&&n<=4?n:3;}
+    let pcPaneLimit=3;try{pcPaneLimit=normalizePcPaneLimit(localStorage.getItem(pcPaneLimitKey));}catch{}
+    const lowerPageLimit=()=>mobileLayout.matches?2:pcPaneLimit;
+    const pcLimitSlider=document.getElementById('pcPaneLimit'),pcLimitOutput=document.getElementById('pcPaneLimitValue');
+    pcLimitSlider.value=pcPaneLimit;pcLimitOutput.textContent=pcPaneLimit+'개';
+    pcLimitSlider.addEventListener('input',()=>{pcLimitOutput.textContent=pcLimitSlider.value+'개';});
+    pcLimitSlider.addEventListener('change',()=>{
+      const oldLimit=lowerPageLimit(),oldIndex=lowerPage*oldLimit;
+      pcPaneLimit=normalizePcPaneLimit(pcLimitSlider.value);pcLimitOutput.textContent=pcPaneLimit+'개';
+      try{localStorage.setItem(pcPaneLimitKey,String(pcPaneLimit));}catch{}
+      if(mobileLayout.matches)return;
+      lowerPage=Math.floor(oldIndex/lowerPageLimit());
+      const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);
+      vpSchedule();scheduleDivergenceDraw();
+    });
+    // A page controls the rendered panes, not the enabled indicator settings.
+    function lowerPageState(active,page,limit){
+      const keys=lowerKeys.filter(k=>active.has(k)),count=Math.max(1,Math.ceil(keys.length/limit));
+      const index=Math.max(0,Math.min(count-1,page));
+      return {keys,index,count,visible:keys.slice(index*limit,(index+1)*limit)};
+    }
+    const lowerPager=document.createElement('nav');lowerPager.id='lowerPanePager';lowerPager.hidden=true;lowerPager.setAttribute('aria-label','하단 지표 페이지');
+    const lowerPrev=document.createElement('button'),lowerNext=document.createElement('button'),lowerStatus=document.createElement('span');
+    lowerPrev.type=lowerNext.type='button';lowerPrev.textContent='◀';lowerNext.textContent='▶';
+    lowerPrev.setAttribute('aria-label','이전 하단 지표');lowerNext.setAttribute('aria-label','다음 하단 지표');lowerStatus.setAttribute('aria-live','polite');
+    lowerPager.append(lowerPrev,lowerStatus,lowerNext);chartWrapper.append(lowerPager);
+    function reconcileLowerPanes(){
+      const state=lowerPageState(activeIndicators,lowerPage,lowerPageLimit());
+      lowerPage=state.index;
+      const hidden=state.count<=1;
+      if(lowerPager.hidden!==hidden){lowerPager.hidden=hidden;layoutGutter();}
+      lowerPrev.disabled=lowerPage===0;lowerNext.disabled=lowerPage===state.count-1;
+      lowerStatus.textContent=(lowerPage+1)+' / '+state.count+' · '+state.visible.map(k=>lowerNames[k]).join(' · ');
+      const signature=state.visible.join(',');
+      if(signature!==lowerSignature){
+        // Only recreate lower series when the visible page changes; do not touch the main chart.
+        if(volumeSeries){chart.removeSeries(volumeSeries);volumeSeries=null;}
+        for(const k of lowerKeys){if(osc[k]){for(const ser of [osc[k].main,osc[k].sig,osc[k].hist])chart.removeSeries(ser);delete osc[k];}}
+        lowerSignature=signature;
+      }
+      return state.visible;
+    }
+    function changeLowerPage(delta){
+      const state=lowerPageState(activeIndicators,lowerPage+delta,lowerPageLimit());
+      if(state.index===lowerPage)return;
+      const range=chart.timeScale().getVisibleLogicalRange();lowerPage=state.index;
+      applyIndicators();
+      if(range)chart.timeScale().setVisibleLogicalRange(range);
+      vpSchedule();scheduleDivergenceDraw();
+    }
+    lowerPrev.onclick=()=>changeLowerPage(-1);lowerNext.onclick=()=>changeLowerPage(1);
+
     function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();scheduleIndicatorDismiss();});}
 
     function smooth(data,n,ema){n=Math.max(1,Math.floor(n));let sum=0,last;const out=[];for(let i=0;i<data.length;i++){sum+=data[i].value;if(i>=n)sum-=data[i-n].value;if(i<n-1)continue;last=ema&&last!==undefined?last+(data[i].value-last)*2/(n+1):sum/n;out.push({time:data[i].time,value:last});}return out;}
-    function updateOscillators(){divergenceSignals.clear();for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];if(!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig),hist=k==='mao'?d.map(x=>({time:x.time,value:x.value,color:x.value>=0?c.histUp:c.histDown})):d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown}));const source=chooseDivergenceSource(c,d,sig,hist);o.divSource=source.key;if(divergenceEnabled(c))divergenceSignals.set(k,detectDivergences(currentData,source.data,c));o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(hist);for(const l of o.lines)(o.lineOwner||o.main).removePriceLine(l);o.lines=[];o.lineOwner=c.mainOn?o.main:c.histOn?o.hist:c.signalOn?o.sig:o.main;const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.lineOwner.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();scheduleDivergenceDraw();}
+    function updateOscillators(visibleLower){divergenceSignals.clear();divergenceSources.clear();for(const k of ['rsi','macd','mao']){if(!visibleLower.includes(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];const shown=visibleLower.includes(k);if(!shown&&!divergenceEnabled(c))continue;if(shown&&!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig),hist=k==='mao'?d.map(x=>({time:x.time,value:x.value,color:x.value>=0?c.histUp:c.histDown})):d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown}));const source=chooseDivergenceSource(c,d,sig,hist);divergenceSources.set(k,source.key);if(divergenceEnabled(c))divergenceSignals.set(k,detectDivergences(currentData,source.data,c));if(!shown)continue;o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(hist);for(const l of o.lines)(o.lineOwner||o.main).removePriceLine(l);o.lines=[];o.lineOwner=c.mainOn?o.main:c.histOn?o.hist:c.signalOn?o.sig:o.main;const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.lineOwner.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();scheduleDivergenceDraw();}
     function oscSettings(){const k=selected;const toggle=(label,key)=>field(label,key,'number',null,null,null,[[1,'표시'],[0,'숨기기']]);if(k==='rsi'){field('RSI 기간','period','number',2,5000,1);field('과매수 기준','high','number',1,100,1);field('과매도 기준','low','number',0,99,1);toggle('과매수선','highOn');toggle('중심선','midOn');toggle('과매도선','lowOn');}else{field('단기 기간','short','number',1,5000,1);field('장기 기간','long','number',2,5000,1);field('이동평균 방식','method','number',null,null,null,[[0,'단순 이동평균'],[1,'지수 이동평균']]);toggle('0 기준선','zeroOn');}field('신호선 기간','signal','number',1,5000,1);field('신호선 계산 방식','signalMethod','number',null,null,null,[[0,'단순 이동평균'],[1,'지수 이동평균']]);toggle(k==='rsi'?'RSI 선':k==='macd'?'MACD 선':'MAO 선','mainOn');toggle('신호선','signalOn');toggle(k==='mao'?'MAO 막대 (0 기준)':'히스토그램','histOn');field('지표 색상','mainColor','color');field('신호선 색상','signalColor','color');field(k==='mao'?'양수 막대 색상':'히스토그램 상승 색상','histUp','color');field(k==='mao'?'음수 막대 색상':'히스토그램 하락 색상','histDown','color');field('지표 선 두께','width','number',1,4,1);field('신호선 두께','signalWidth','number',1,4,1);for(const [label,key] of [['지표 선 스타일','style'],['신호선 스타일','signalStyle']])field(label,key,'number',null,null,null,[[0,'실선'],[1,'점선'],[2,'파선']]);field('영역 높이 (픽셀)','height','number',55,300,5);divergenceSettings(k);}
     // Divergence is derived from candle-price pivots and oscillator values on the same candle.
-    const divergenceSignals=new Map();
+    const divergenceSignals=new Map(),divergenceSources=new Map();
     const divergenceCanvas=document.createElement('canvas');divergenceCanvas.id='divergenceCanvas';divergenceCanvas.hidden=true;divergenceCanvas.setAttribute('aria-hidden','true');chartContainer.append(divergenceCanvas);
     let divergenceFrame=0;
     const divergenceEnabled=c=>!!((c.divBull||c.divBear||c.divHiddenBull||c.divHiddenBear)&&(c.divPrice||c.divPane));
@@ -2644,8 +2891,16 @@
     function divergenceSettings(k){
       const title=document.createElement('div');title.className='divergence-option-head';title.textContent='다이버전스';body.append(title);
       const toggle=(label,key)=>field(label,key,'number',null,null,null,[[1,'표시'],[0,'숨기기']]);
+      const groupKeys=['divBull','divBear','divHiddenBull','divHiddenBear'];
+      const row=document.createElement('div');row.className='ind-row';
+      const label=document.createElement('label');label.htmlFor='setting_divAll';label.textContent='다이버전스 전체 선택';
+      const all=document.createElement('input');all.type='checkbox';all.id='setting_divAll';row.append(label,all);body.append(row);
       toggle('상승 다이버전스','divBull');toggle('하락 다이버전스','divBear');
       toggle('히든 상승 다이버전스','divHiddenBull');toggle('히든 하락 다이버전스','divHiddenBear');
+      const children=groupKeys.map(key=>body.querySelector('#setting_'+key));
+      const syncAll=()=>{const n=children.filter(x=>x.checked).length;all.checked=n===children.length;all.indeterminate=n>0&&n<children.length;};
+      all.onchange=()=>{const on=all.checked;custom[k]={...cfg(k),...Object.fromEntries(groupKeys.map(key=>[key,on?1:0]))};children.forEach(x=>x.checked=on);syncAll();save();};
+      children.forEach(x=>x.addEventListener('change',syncAll));syncAll();
       toggle('미확정 신호 (점선)','divPending');
       field('분석 기준','divSource','number',null,null,null,[[0,'자동 (표시 중인 값)'],[1,'지표 원래 값'],[2,'신호선'],[3,'히스토그램']]);
       toggle('메인 차트 연결선','divPrice');toggle('하단 지표 연결선','divPane');toggle('신호 화살표','divArrows');
@@ -2661,7 +2916,7 @@
     function clearDivergenceSignals(){divergenceSignals.clear();scheduleDivergenceDraw();}
     function scheduleDivergenceDraw(){if(!divergenceSignals.size&&divergenceCanvas.hidden)return;if(!divergenceFrame)divergenceFrame=requestAnimationFrame(()=>{divergenceFrame=0;drawDivergences();});}
     function drawDivergences(){
-      const entries=[...divergenceSignals].filter(([k,signals])=>activeIndicators.has(k)&&signals.length&&osc[k]);
+      const entries=[...divergenceSignals].filter(([k,signals])=>activeIndicators.has(k)&&signals.length&&(cfg(k).divPrice||(cfg(k).divPane&&osc[k])));
       divergenceCanvas.hidden=!entries.length;
       if(!entries.length)return;
       const ts=chart.timeScale(),panes=chart.panes(),w=ts.width(),h=chartContainer.clientHeight,dpr=window.devicePixelRatio||1;
@@ -2703,7 +2958,7 @@
             const y=Math.max(6,Math.min(ph-6,y2+sign*9));
             ctx.beginPath();ctx.moveTo(x2,y-sign*5);ctx.lineTo(x2-4,y+sign*3);ctx.lineTo(x2+4,y+sign*3);ctx.closePath();ctx.fill();
           }
-          const sourceLabel=osc[k]?.divSource==='sig'?' 신호선':osc[k]?.divSource==='hist'&&k!=='mao'?' 막대':'';
+          const sourceLabel=divergenceSources.get(k)==='sig'?' 신호선':divergenceSources.get(k)==='hist'&&k!=='mao'?' 막대':'';
           const label=(main?k.toUpperCase()+sourceLabel+' ':sourceLabel.trim()?(sourceLabel.trim()+' '):'')+divergenceNames[kind]+(confirmed?'':' 미확정');
           ctx.font=(mobileLayout.matches?11:12)+'px system-ui, sans-serif';ctx.textBaseline='middle';
           const tw=ctx.measureText(label).width+8,lx=Math.max(1,Math.min(w-tw-1,x2-tw/2));
@@ -2725,12 +2980,12 @@
       }
       for(const [k,signals] of entries){
         const c=cfg(k),o=osc[k];
-        const paneIndex=panes.findIndex(p=>p.getSeries().includes(o.main));
+        const paneIndex=o?panes.findIndex(p=>p.getSeries().includes(o.main)):-1;
         // MAO is commonly shown as raw-value bars. Otherwise use a visible series of the same pane.
-        const paneSeries=c.mainOn?o.main:c.histOn?o.hist:c.signalOn?o.sig:o.main;
+        const paneSeries=o?(c.mainOn?o.main:c.histOn?o.hist:c.signalOn?o.sig:o.main):null;
         for(const signal of signals){
           if(c.divPrice)drawSignal(signal,k,c,candleSeries,0,true);
-          if(c.divPane&&paneIndex>0)drawSignal(signal,k,c,paneSeries,paneIndex,false);
+          if(c.divPane&&paneIndex>0&&paneSeries)drawSignal(signal,k,c,paneSeries,paneIndex,false);
         }
       }
     }
@@ -2744,7 +2999,7 @@
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
     const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{panes:{enableResize:!mobileLayout.matches}}});
-    touchOptions();mobileLayout.addEventListener('change',()=>{touchOptions();layoutGutter();if(mobileLayout.matches)window.scrollTo(0,0);});
+    touchOptions();mobileLayout.addEventListener('change',()=>{touchOptions();layoutGutter();const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);if(mobileLayout.matches)window.scrollTo(0,0);});
     // Suppress browser scrolling/pull-to-refresh only over the plot, without stopping chart event handlers.
     chartContainer.addEventListener('touchmove',e=>{if(mobileLayout.matches&&e.cancelable)e.preventDefault();},{passive:false});
     chartContainer.addEventListener('wheel',e=>{if(mobileLayout.matches&&e.cancelable)e.preventDefault();},{passive:false});
@@ -2765,9 +3020,10 @@
       defaults.longRect={...defaults.rect};defaults.longEllipse={...defaults.ellipse};
       Object.assign(defaults,{vline:{...defaults.rect,fill:false,line:'#9bbbed'},hline:{...defaults.rect,fill:false,line:'#9bbbed'},trend:{...defaults.rect,fill:false,line:'#f5c542',snap:'nearest'},cycle:{...defaults.rect,fill:false,line:'#a879e6',dash:'dash',repeats:5},fib:{...defaults.rect,line:'#39b9de',fill:false,levels:'0,23.6,38.2,50,61.8,78.6,100',extend:true,prices:true}});
       defaults.fibChannel={...defaults.fib,line:'#4285d4',levels:'-300,-200,-100,0,100,200,300'};
-      const names={rect:'사각형',ellipse:'타원',longRect:'긴 사각형',longEllipse:'긴 타원',vline:'수직선',hline:'수평선',trend:'추세선',cycle:'사이클 구간',fib:'피보나치 조정대',fibChannel:'피보나치 채널'};
-      const ids={rect:'Rect',ellipse:'Ellipse',longRect:'LongRect',longEllipse:'LongEllipse',vline:'VLine',hline:'HLine',trend:'Trend',cycle:'Cycle',fib:'Fib',fibChannel:'FibChannel'};
-      const isLine=t=>['vline','hline','trend','cycle','fib','fibChannel'].includes(t);
+      defaults.measure={...defaults.rect,fill:false,line:'#7894b8'};
+      const names={measure:'등락률 측정',rect:'사각형',ellipse:'타원',longRect:'긴 사각형',longEllipse:'긴 타원',vline:'수직선',hline:'수평선',trend:'추세선',cycle:'사이클 구간',fib:'피보나치 조정대',fibChannel:'피보나치 채널'};
+      const ids={measure:'Measure',rect:'Rect',ellipse:'Ellipse',longRect:'LongRect',longEllipse:'LongEllipse',vline:'VLine',hline:'HLine',trend:'Trend',cycle:'Cycle',fib:'Fib',fibChannel:'FibChannel'};
+      const isLine=t=>['vline','hline','trend','cycle','fib','fibChannel','measure'].includes(t);
       const isFib=t=>t==='fib'||t==='fibChannel';
       const single=t=>t==='vline'||t==='hline';
       // Saved levels remain percentages for backward compatibility with older charts/backups.
@@ -2955,7 +3211,7 @@
         toggle.textContent=mode?names[mode]+' ×':locked?'도구 선택 🔒 ▾':'도구 선택 ▾';
         toggle.title=mode?'선택 도구 종료':locked?'도구 선택 (전체 고정 켜짐)':'도구 선택';
         toggle.setAttribute('aria-label',mode?names[mode]+' 그리기 종료':locked?'도구 선택, 전체 고정 켜짐':'도구 선택');
-        hint.textContent=single(mode)?'선 위치를 선택하세요':mode==='cycle'?(first?'두 번째 봉을 선택하세요':'첫 번째 봉을 선택하세요'):mode==='trend'?(first?'끝 봉과 가격을 선택하세요':'시작 봉과 가격을 선택하세요'):mode==='fib'?(first?'끝 가격을 선택하세요':'시작 가격을 선택하세요'):mode==='fibChannel'?(channelSecond?'3. 채널 폭을 정할 세 번째 지점을 선택하세요':first?'2. 추세선의 끝점을 선택하세요':'1. 추세선의 시작점을 선택하세요'):mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
+        hint.textContent=single(mode)?'선 위치를 선택하세요':mode==='measure'?(first?'두 번째 봉을 선택하세요 (종가 기준)':'첫 번째 봉을 선택하세요 (종가 기준)'):mode==='cycle'?(first?'두 번째 봉을 선택하세요':'첫 번째 봉을 선택하세요'):mode==='trend'?(first?'끝 봉과 가격을 선택하세요':'시작 봉과 가격을 선택하세요'):mode==='fib'?(first?'끝 가격을 선택하세요':'시작 가격을 선택하세요'):mode==='fibChannel'?(channelSecond?'3. 채널 폭을 정할 세 번째 지점을 선택하세요':first?'2. 추세선의 끝점을 선택하세요':'1. 추세선의 시작점을 선택하세요'):mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
         previous='';schedule();
       }
       function cancel(){if(editDrag)finishEdit(false);mode='';first=channelSecond=preview=gesture=null;chartTap=null;closeMenu();updateMode();}
@@ -3027,6 +3283,7 @@
         if(!currentData.length)return null;
         const r=chartContainer.getBoundingClientRect(),{w,h}=getPlot();
         if(w<2||h<2)return null;
+        if(mode==='measure'&&(e.clientX-r.left<0||e.clientX-r.left>=w||e.clientY-r.top<0||e.clientY-r.top>=h))return null;
         const x=Math.max(0,Math.min(w-1,e.clientX-r.left)),y=Math.max(0,Math.min(h-1,e.clientY-r.top));
         return toolAnchor(x,y,mode,styles[mode]);
       }
@@ -3054,7 +3311,22 @@
         }
         return result;
       }
+      function measureAnchorAtIndex(i){
+        if(!Number.isInteger(i)||i<0||i>=currentData.length)return null;
+        const bar=currentData[i];
+        if(!Number.isFinite(bar.close)||bar.close<=0)return null;
+        return {time:bar.time,offset:0,price:bar.close,sourceTf:currentTf,epoch:epochOf(bar.time)};
+      }
+      function measureAnchor(x){
+        const l=ts.coordinateToLogical(x);
+        return Number.isFinite(l)?measureAnchorAtIndex(Math.round(l)):null;
+      }
+      function measurement(a,b){
+        const change=b.price-a.price,rate=change/a.price*100;
+        return Number.isFinite(rate)&&a.price>0?{change,rate,start:a.price,end:b.price}:null;
+      }
       function toolAnchor(x,y,type,o){
+        if(type==='measure')return measureAnchor(x);
         const p=anchorAt(x,y);if(!p)return null;
         if(type==='vline'||type==='cycle'||(type==='trend'&&o?.snap!=='none')){
           const q=nearestCandle(x);if(!q)return p;
@@ -3118,6 +3390,8 @@
           }
           shape.b=channelSecond;shape.c=b;
           if(!validChannel(shape,3,3)){hint.textContent='세 번째 점을 추세선에서 조금 더 떨어뜨려 선택하세요';return;}
+        }else if(mode==='measure'){
+          if(a.time===b.time||!measurement(a,b)){hint.textContent='첫 번째 봉과 다른 봉을 선택하세요';return;}
         }else if(isLine(mode)){
           if(single(mode)){shape.a=shape.b=b;}
           else{
@@ -3185,6 +3459,7 @@
         const c=s.type==='fibChannel'&&s.c?screenPoint(s.c):null;
         const list=[],add=(x,y,X,Y,label='',fibEdge=null)=>{if([x,y,X,Y].every(Number.isFinite))list.push({x,y,X,Y,label,...(fibEdge?{fibEdge}:{})});};
         switch(s.type){
+          case 'measure':add(a.x,a.y,b.x,b.y);break;
           case 'vline':add(a.x,0,a.x,h);break;
           case 'hline':add(0,a.y,w,a.y);break;
           case 'trend':{
@@ -3225,7 +3500,7 @@
           }
         }
         const visible=list.filter(q=>Math.max(q.x,q.X)>=0&&Math.min(q.x,q.X)<=w&&Math.max(q.y,q.Y)>=0&&Math.min(q.y,q.Y)<=h);
-        return {a,b,...(c?{c}:{}),list:visible};
+        return {a,b,...(c?{c}:{}),...(s.type==='measure'?{measurement:measurement(s.a,s.b)}:{}),list:visible};
       }
       function lineBounds(g,w,h){
         if(!g?.list.length)return null;
@@ -3235,6 +3510,34 @@
         const o=s.style,g=s.lines;
         ctx.globalAlpha=o.lineOpacity/100;ctx.strokeStyle=o.line;ctx.lineWidth=o.width;ctx.setLineDash(o.dash==='dash'?[9,6]:o.dash==='dot'?[2,4]:[]);
         ctx.beginPath();for(const q of g.list){ctx.moveTo(q.x,q.y);ctx.lineTo(q.X,q.Y);}ctx.stroke();
+        if(s.type==='measure'){
+          const m=g.measurement;if(!m)return;
+          ctx.save();ctx.setLineDash([]);ctx.globalAlpha=1;
+          const color=m.rate>0?'#d83b43':m.rate<0?'#2769d4':'#69798c';
+          for(const p of [g.a,g.b]){
+            ctx.beginPath();ctx.arc(p.x,p.y,3.5,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+            ctx.strokeStyle=themeColor('text');ctx.lineWidth=.8;ctx.stroke();
+          }
+          const sign=m.rate>0?'+':'',fmt=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:4});
+          const pending=s.id==='preview'&&g.a.x===g.b.x;
+          const title=pending?'시작 종가':sign+m.rate.toFixed(2)+'%';
+          const detail=pending?fmt(m.start):fmt(m.start)+' → '+fmt(m.end);
+          const font=mobileLayout.matches?14:13;
+          ctx.font='bold '+font+'px sans-serif';const tw=ctx.measureText(title).width;
+          ctx.font=(font-2)+'px sans-serif';const dw=ctx.measureText(detail).width;
+          const bw=Math.min(w-8,Math.max(tw,dw)+18),bh=font*2+15;
+          if(bw>10&&h>bh+8){
+            const x=Math.max(4,Math.min(w-bw-4,(g.a.x+g.b.x-bw)/2));
+            const top=Math.min(g.a.y,g.b.y),bottom=Math.max(g.a.y,g.b.y);
+            const y=Math.max(4,Math.min(h-bh-4,top>=bh+9?top-bh-8:bottom+8));
+            ctx.fillStyle=root.dataset.theme==='light'?'#ffffff':'#212b39';ctx.fillRect(x,y,bw,bh);
+            ctx.strokeStyle=color;ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,bw-1,bh-1);
+            ctx.textAlign='center';ctx.textBaseline='middle';
+            ctx.font='bold '+font+'px sans-serif';ctx.fillStyle=color;ctx.fillText(title,x+bw/2,y+font/2+5,bw-8);
+            ctx.font=(font-2)+'px sans-serif';ctx.fillStyle=themeColor('text');ctx.fillText(detail,x+bw/2,y+font+font/2+8,bw-8);
+          }
+          ctx.restore();return;
+        }
         ctx.setLineDash([]);ctx.font=(mobileLayout.matches?12:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
         for(const q of g.list){
           if(!q.label)continue;
@@ -3460,6 +3763,18 @@
           if(next){Object.assign(s,next);previous='';schedule();}
           return;
         }
+        if(s.type==='measure'){
+          const a=screenPoint(g.a),b=screenPoint(g.b);if(!a||!b)return;
+          let A=g.a,B=g.b;
+          if(g.edge==='move'){
+            const ai=Math.round(logicalForPoint(g.a)),bi=Math.round(logicalForPoint(g.b)),shift=Math.round(dx/barSpacing());
+            if(!shift)return;
+            A=measureAnchorAtIndex(ai+shift);B=measureAnchorAtIndex(bi+shift);
+          }else if(g.edge==='a')A=measureAnchor(a.x+dx);
+          else if(g.edge==='b')B=measureAnchor(b.x+dx);
+          if(A&&B&&A.time!==B.time&&measurement(A,B)){s.a=A;s.b=B;previous='';schedule();}
+          return;
+        }
         if(isLine(s.type)){
           const p=s.type==='hline'?{x:w/2,y:candleSeries.priceToCoordinate(g.a.price)}:screenPoint(g.a,s.type==='vline'),q=s.type==='hline'?p:screenPoint(g.b,s.type==='vline');if(!p||!q||!Number.isFinite(p.y))return;
           let a,b;
@@ -3555,7 +3870,14 @@
           }}
         }
         const dup={id:globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),type:source.type,style:{...source.style}};
-        if(source.type==='vline'){
+        if(source.type==='measure'){
+          const ai=Math.round(logicalForPoint(source.a)),bi=Math.round(logicalForPoint(source.b));
+          const shift=Math.max(1,Math.round(24/barSpacing()))*(dx<0?-1:1);
+          const pairs=[shift,-shift,1,-1].map(n=>[measureAnchorAtIndex(ai+n),measureAnchorAtIndex(bi+n)]);
+          const pair=pairs.find(([a,b])=>a&&b&&a.time!==b.time);
+          if(!pair)return;
+          [dup.a,dup.b]=pair;
+        }else if(source.type==='vline'){
           const a=screenPoint(source.a,true);if(!a)return;
           const same=p=>!p||Math.abs(timeX(logicalForPoint(p,true))-a.x)<barSpacing()*.5;
           let target=toolAnchor(a.x+dx,a.y,'vline',source.style);
@@ -3597,7 +3919,9 @@
       });
       surface.addEventListener('pointerup',e=>{
         if(!gesture||gesture.id!==e.pointerId)return;
-        e.preventDefault();const g=gesture;gesture=null;const p=anchor(e)||g.start;
+        e.preventDefault();const g=gesture;gesture=null;const end=anchor(e);
+        if(mode==='measure'&&!end){preview=first;updateMode();return;}
+        const p=end||g.start;
         if(single(mode)||g.second||g.moved){preview=p;complete(first,p);}else{preview=first;updateMode();}
       });
       surface.addEventListener('pointercancel',e=>{if(gesture?.id===e.pointerId){if(!gesture.second)first=null;gesture=null;preview=first;updateMode();}});
@@ -3673,7 +3997,9 @@
       document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
       ts.subscribeVisibleLogicalRangeChange(schedule);
       new ResizeObserver(schedule).observe(chartContainer);
-      updateMode();syncControls();return {cancel,clearContext,load,schedule};
+      function refreshData(){chartEpochs=currentData.map(c=>epochOf(c.time));chartTimeIndex=new Map(currentData.map((c,i)=>[c.time,i]));previous='';selectionLayoutStamp='';schedule();}
+      const isBusy=()=>!!(mode||editDrag||gesture||chartTap||dialog.open);
+      updateMode();syncControls();return {cancel,clearContext,load,schedule,refreshData,isBusy};
     })();
 
     function applyThemePreference(pref,persist=false){
@@ -3689,7 +4015,7 @@
     themeSelect.addEventListener('change',()=>applyThemePreference(themeSelect.value,true));
     mobileLayout.addEventListener('change',()=>{if(themeSelect.value==='auto')applyThemePreference('auto');});
     // Chart keys only; no credentials, cookies or unrelated localStorage.
-    const exactBackupKeys=new Set(['stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
+    const exactBackupKeys=new Set([pcPaneLimitKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
     const backupDynamicKey=/^stock_(?:position_v1|draw_shapes_shared_v2|draw_sharing_v3):[A-Z0-9.-]{1,10}$|^stock_draw_shapes_(?:v1|optional_v3):[A-Z0-9.-]{1,10}:(?:5m|15m|60m|4h|1d|1w|1M|1y)$/;
     const isBackupKey=key=>exactBackupKeys.has(key)||backupDynamicKey.test(key);
     function readChartSettings(){
@@ -3699,6 +4025,8 @@
     }
     function validateBackupValue(key,value){
       if(typeof value!=='string'||value.length>4000000)return false;
+      if(key===autoRefreshKey){try{const v=JSON.parse(value);return !!v&&typeof v.enabled==='boolean'&&[30,60,180,300].includes(v.interval);}catch{return false;}}
+      if(key===pcPaneLimitKey)return /^[1-4]$/.test(value);
       if(key==='stock_chart_theme_v1')return ['auto','light','dark','black'].includes(value);
       if(/^stock_(?:vp|cp)/.test(key))return /^[A-Za-z0-9#.+-]{1,64}$/.test(value);
       let parsed;try{parsed=JSON.parse(value);}catch{return false;}
@@ -3761,7 +4089,7 @@
       finally{backupFile.value='';}
     };
     vpUpdateTools();
-    init();
+    init().finally(()=>scheduleRefresh());
   </script>
 </body>
 </html>
