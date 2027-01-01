@@ -36,5 +36,12 @@
     "market": "US",
     "exchange": "NASDAQ",
     "currency": "USD"
+  },
+  {
+    "code": "QTEX",
+    "name": "큐트렉스 퀀텀",
+    "market": "US",
+    "exchange": "NASDAQ",
+    "currency": "USD"
   }
 ]
