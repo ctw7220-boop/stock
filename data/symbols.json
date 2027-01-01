@@ -43,5 +43,9 @@
     "market": "US",
     "exchange": "NASDAQ",
     "currency": "USD"
+  },
+  {
+    "code": "120110",
+    "name": "코오롱인더"
   }
 ]
