@@ -1232,6 +1232,32 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
  .mobile-chart #calendarDisplay,.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:13px}
  .mobile-chart.kakao-browser #calendarDisplay,.mobile-chart.kakao-browser #indToggleBtn::after,.mobile-chart.kakao-browser #drawToggle::after{font-size:11px}
 }
+/* Registered-symbol watchlist: one independent, horizontally scrolling row. */
+#favoriteSymbolStrip{display:flex;align-items:center;gap:4px;flex:0 0 auto;min-width:0;max-width:100%;min-height:32px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;touch-action:pan-x;overscroll-behavior-x:contain;scrollbar-width:none;user-select:none;margin:0 0 5px}
+#favoriteSymbolStrip[hidden]{display:none!important}
+#favoriteSymbolStrip::-webkit-scrollbar{display:none}
+#favoriteSymbolStrip button{flex:0 0 auto;max-width:220px;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;min-height:32px;padding:4px 10px;border:1px solid var(--border);border-radius:5px;background:var(--surface);color:var(--text);font:inherit;font-size:13px;cursor:pointer;touch-action:pan-x;white-space:nowrap}
+#favoriteSymbolStrip button[aria-pressed="true"]{background:#2962ff;border-color:#2962ff;color:#fff}
+#favoriteSymbolStrip button:focus-visible{outline:2px solid #2962ff;outline-offset:-2px}
+#favoriteSymbolStrip.dragging,#favoriteSymbolStrip.dragging button{cursor:grabbing}
+.symbol-pick-item{display:flex;align-items:stretch;gap:5px;flex:0 0 auto;min-width:0}
+.symbol-pick-item .stock-pick-row{flex:1 1 0;min-width:0}
+.symbol-pick-item .stock-pick-row>div{min-width:0}
+/* Independent pin toggle on the left of the symbol row. */
+.symbol-favorite-pin{display:grid;place-items:center;align-self:center;flex:0 0 42px;width:42px;height:42px;padding:0;box-sizing:border-box;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--muted2);cursor:pointer;touch-action:manipulation}
+.symbol-favorite-pin svg{width:23px;height:23px;transform:rotate(35deg);pointer-events:none}
+.symbol-favorite-pin[aria-pressed="true"]{background:#f8d67c;color:#62440d;border-color:#d5a742}
+.symbol-favorite-pin[aria-pressed="true"] svg{transform:none}
+.symbol-favorite-pin:focus-visible{outline:2px solid #2962ff;outline-offset:2px}
+#symbolPicker .stock-market-filter button{min-width:0;padding-inline:4px;white-space:nowrap}
+.mobile-chart #favoriteSymbolStrip{margin:0;min-height:40px}
+.mobile-chart #favoriteSymbolStrip button{min-height:40px;font-size:17px;font-weight:650;padding:4px 10px;max-width:70vw}
+.mobile-chart .symbol-favorite-pin{flex-basis:54px;width:54px;height:54px}
+.mobile-chart .symbol-favorite-pin svg{width:29px;height:29px}
+.mobile-chart.kakao-browser #favoriteSymbolStrip{min-height:33px}
+.mobile-chart.kakao-browser #favoriteSymbolStrip button{min-height:33px;font-size:14px;padding:3px 8px}
+.mobile-chart.kakao-browser .symbol-favorite-pin{flex-basis:44px;width:44px;height:44px}
+.mobile-chart.kakao-browser .symbol-favorite-pin svg{width:25px;height:25px}
 </style>
 </head>
 <body>
@@ -1343,10 +1369,12 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       </div>
   </div>
 
+  <nav id="favoriteSymbolStrip" aria-label="관심종목 빠른 선택" hidden></nav>
+
   <dialog id="symbolPicker" aria-labelledby="symbolPickerTitle">
     <div class="stock-dialog-head"><strong id="symbolPickerTitle">종목 선택</strong><button type="button" id="symbolPickerClose" aria-label="닫기">✕</button></div>
     <input type="search" id="symbolSearch" aria-label="등록 종목 검색" placeholder="종목명 또는 종목코드 검색">
-    <div class="stock-market-filter" aria-label="시장 필터"><button type="button" data-market="ALL" class="active" aria-pressed="true">전체</button><button type="button" data-market="KR" aria-pressed="false">국내</button><button type="button" data-market="US" aria-pressed="false">미국</button></div>
+    <div class="stock-market-filter" aria-label="시장 필터"><button type="button" data-market="ALL" class="active" aria-pressed="true">전체</button><button type="button" data-market="KR" aria-pressed="false">국내</button><button type="button" data-market="US" aria-pressed="false">미국</button><button type="button" data-market="FAVORITE" aria-pressed="false">관심</button></div>
     <p id="symbolPickerMessage" role="status"></p><div id="symbolPickerList" aria-label="등록된 종목"></div>
   </dialog>
   <dialog id="mainSettings" aria-labelledby="mainSettingsTitle">
@@ -2892,6 +2920,52 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
 
     const symbolPicker=document.getElementById('symbolPicker'),symbolPickerButton=document.getElementById('symbolPickerButton'),symbolSearch=document.getElementById('symbolSearch'),symbolPickerList=document.getElementById('symbolPickerList'),symbolPickerMessage=document.getElementById('symbolPickerMessage');
     let symbolMarketFilter='ALL',symbolListRequest=0;
+    const favoriteSymbolsKey='stock_favorite_symbols_v1',favoriteSymbolStrip=document.getElementById('favoriteSymbolStrip');
+    const isFavoriteCode=code=>typeof code==='string'&&(/^\d{6}$/.test(code)||(code.length<=10&&/^[A-Z][A-Z0-9]*(?:[.-][A-Z0-9]+)?$/.test(code)));
+    function validFavoriteList(value){return Array.isArray(value)&&value.length<=10000&&value.every(isFavoriteCode);}
+    let favoriteSymbols=new Set();
+    try{const saved=JSON.parse(localStorage.getItem(favoriteSymbolsKey)||'[]');if(validFavoriteList(saved))favoriteSymbols=new Set(saved);}catch{}
+    function saveFavoriteSymbols(){try{localStorage.setItem(favoriteSymbolsKey,JSON.stringify([...favoriteSymbols]));return true;}catch{return false;}}
+    function chooseRegisteredSymbol(code){
+      if(!symbolMeta.has(code))return;
+      symbolSelect.value=code;updateSymbolButton();closeSymbolPicker();
+      symbolSelect.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+    function renderFavoriteStrip(){
+      const previous=favoriteSymbolStrip.scrollLeft;
+      favoriteSymbolStrip.replaceChildren();
+      for(const code of favoriteSymbols){
+        const item=symbolMeta.get(code);if(!item)continue;
+        const btn=document.createElement('button');btn.type='button';btn.textContent=item.name;
+        btn.title=item.name+' ('+code+')';btn.setAttribute('aria-label',btn.title);
+        btn.setAttribute('aria-pressed',String(symbolSelect.value===code));btn.dataset.code=code;
+        btn.onclick=()=>chooseRegisteredSymbol(code);favoriteSymbolStrip.append(btn);
+      }
+      favoriteSymbolStrip.hidden=!favoriteSymbolStrip.childElementCount;
+      favoriteSymbolStrip.scrollLeft=previous;
+    }
+    // Horizontal swipe and mouse drag; a drag never changes the selected symbol.
+    let favoriteDrag=null,favoriteDragClick=false;
+    favoriteSymbolStrip.addEventListener('wheel',e=>{
+      if(e.ctrlKey||e.metaKey||e.deltaX||!e.deltaY||favoriteSymbolStrip.scrollWidth<=favoriteSymbolStrip.clientWidth)return;
+      const before=favoriteSymbolStrip.scrollLeft,unit=e.deltaMode===1?16:e.deltaMode===2?favoriteSymbolStrip.clientWidth:1;
+      favoriteSymbolStrip.scrollLeft+=e.deltaY*unit;if(favoriteSymbolStrip.scrollLeft!==before&&e.cancelable)e.preventDefault();
+    },{passive:false});
+    favoriteSymbolStrip.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0)return;favoriteDragClick=false;
+      if(e.pointerType==='touch'||favoriteSymbolStrip.scrollWidth<=favoriteSymbolStrip.clientWidth)return;
+      favoriteDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:favoriteSymbolStrip.scrollLeft,moved:false};
+    });
+    window.addEventListener('pointermove',e=>{
+      const g=favoriteDrag;if(!g||e.pointerId!==g.id)return;
+      const dx=e.clientX-g.x,dy=e.clientY-g.y;
+      if(!g.moved){if(Math.abs(dx)<5||Math.abs(dx)<Math.abs(dy))return;g.moved=true;favoriteDragClick=true;favoriteSymbolStrip.classList.add('dragging');try{favoriteSymbolStrip.setPointerCapture(e.pointerId);}catch{}}
+      if(e.cancelable)e.preventDefault();favoriteSymbolStrip.scrollLeft=g.left-dx;
+    },{passive:false});
+    function endFavoriteDrag(e){const g=favoriteDrag;if(!g||e.pointerId!==g.id)return;favoriteDrag=null;favoriteSymbolStrip.classList.remove('dragging');if(g.moved){favoriteDragClick=true;try{if(favoriteSymbolStrip.hasPointerCapture(e.pointerId))favoriteSymbolStrip.releasePointerCapture(e.pointerId);}catch{}}}
+    window.addEventListener('pointerup',endFavoriteDrag);window.addEventListener('pointercancel',endFavoriteDrag);
+    favoriteSymbolStrip.addEventListener('lostpointercapture',endFavoriteDrag);
+    favoriteSymbolStrip.addEventListener('click',e=>{if(favoriteDragClick&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();favoriteDragClick=false;}},true);
     function updateSymbolButton(){
       const item=symbolMeta.get(symbolSelect.value);
       document.getElementById('symbolDesktopLabel').textContent=item?item.name+' ('+item.code+') ▾':'종목 선택 ▾';
@@ -2899,10 +2973,18 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       document.getElementById('symbolMobileCode').textContent=item?item.code:'선택 ▾';
       symbolPickerButton.setAttribute('aria-label',item?item.name+' ('+item.code+'), 종목 선택':'종목 선택');
       symbolPickerButton.title=item?item.name+' ('+item.code+')':'종목 선택';
+      renderFavoriteStrip();
+    }
+    function createFavoritePinIcon(){
+      const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path');
+      svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
+      path.setAttribute('d','M8 3h8 M9 3v6l-4 5v2h14v-2l-4-5V3 M12 16v6');
+      path.setAttribute('fill','none');path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','1.7');path.setAttribute('stroke-linecap','round');path.setAttribute('stroke-linejoin','round');svg.append(path);return svg;
     }
     function renderSymbolPicker(){
       const words=symbolSearch.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-      const rows=[...symbolMeta.values()].filter(item=>(symbolMarketFilter==='ALL'||item.market===symbolMarketFilter)&&words.every(word=>(item.name+' '+item.code+' '+(item.exchange||'')).toLowerCase().includes(word)));
+      const rows=[...symbolMeta.values()].filter(item=>(symbolMarketFilter==='ALL'||item.market===symbolMarketFilter||(symbolMarketFilter==='FAVORITE'&&favoriteSymbols.has(item.code)))&&words.every(word=>(item.name+' '+item.code+' '+(item.exchange||'')).toLowerCase().includes(word)))
+        .sort((a,b)=>Number(favoriteSymbols.has(b.code))-Number(favoriteSymbols.has(a.code)));
       symbolPickerList.replaceChildren();
       for(const item of rows){
         const btn=document.createElement('button');btn.type='button';btn.className='stock-pick-row';btn.setAttribute('aria-pressed',String(symbolSelect.value===item.code));
@@ -2910,10 +2992,23 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
         name.textContent=item.name;meta.textContent=item.code+' · '+(item.market==='US'?'미국 / '+(item.exchange||'USD'):'국내 / KRW');
         check.textContent=symbolSelect.value===item.code?'✓':'';
         info.append(name,meta);btn.append(info,check);
-        btn.onclick=()=>{symbolSelect.value=item.code;updateSymbolButton();symbolPicker.close();symbolSelect.dispatchEvent(new Event('change',{bubbles:true}));};
-        symbolPickerList.append(btn);
+        btn.onclick=()=>chooseRegisteredSymbol(item.code);
+        const row=document.createElement('div'),pin=document.createElement('button');
+        const pinned=favoriteSymbols.has(item.code);
+        row.className='symbol-pick-item';pin.type='button';pin.className='symbol-favorite-pin';pin.dataset.code=item.code;
+        pin.setAttribute('aria-label',item.name+(pinned?' 관심종목 고정 해제':' 관심종목 고정'));
+        pin.setAttribute('aria-pressed',String(pinned));pin.title=pinned?'관심종목 고정 해제':'관심종목 고정';pin.append(createFavoritePinIcon());
+        pin.onclick=()=>{
+          if(favoriteSymbols.has(item.code))favoriteSymbols.delete(item.code);else favoriteSymbols.add(item.code);
+          const saved=saveFavoriteSymbols(),top=symbolPickerList.scrollTop;
+          renderFavoriteStrip();renderSymbolPicker();symbolPickerList.scrollTop=top;
+          const renewed=[...symbolPickerList.querySelectorAll('.symbol-favorite-pin[data-code]')].find(c=>c.dataset.code===item.code);
+          renewed?.focus({preventScroll:true});
+          if(!saved)symbolPickerMessage.textContent='관심종목 저장 실패 · 브라우저 저장소를 확인하세요.';
+        };
+        row.append(pin,btn);symbolPickerList.append(row);
       }
-      symbolPickerMessage.textContent=rows.length?rows.length+'개 종목':'검색 결과가 없습니다.';
+      symbolPickerMessage.textContent=rows.length?rows.length+'개 종목':symbolMarketFilter==='FAVORITE'&&!words.length?'체크한 관심종목이 없습니다.':'검색 결과가 없습니다.';
     }
     async function refreshRegisteredSymbols(initial=false){
       const request=++symbolListRequest;
@@ -4066,7 +4161,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     // Allow genuine inner scroll regions and sliders only. A chart gesture must
     // never bubble into document scrolling; events still reach the chart itself.
     function mobileNativeGesture(target){
-      return !!target?.closest?.('#activeIndicatorStrip,#quickDrawRail,#drawMenu,#indPickerList,#symbolPickerList,#settingBody,.stock-modal-scroll,.stock-settings-scroll,#chartMessageBody,#positionPanel,#positionQuickEditor,input[type=range],select');
+      return !!target?.closest?.('#activeIndicatorStrip,#favoriteSymbolStrip,#quickDrawRail,#drawMenu,#indPickerList,#symbolPickerList,#settingBody,.stock-modal-scroll,.stock-settings-scroll,#chartMessageBody,#positionPanel,#positionQuickEditor,input[type=range],select');
     }
     document.addEventListener('touchmove',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
     chartContainer.addEventListener('wheel',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
@@ -5169,7 +5264,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     themeSelect.addEventListener('change',()=>applyThemePreference(themeSelect.value,true));
     mobileLayout.addEventListener('change',()=>{if(themeSelect.value==='auto')applyThemePreference('auto');});
     // Chart keys only; no credentials, cookies or unrelated localStorage.
-    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,mobilePaneRatioKey,quickTrendKey,quickTrendPreferenceKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
+    const exactBackupKeys=new Set([favoriteSymbolsKey,pcPaneLimitKey,mobilePaneLimitKey,mobilePaneRatioKey,quickTrendKey,quickTrendPreferenceKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
     const backupDynamicKey=/^stock_(?:position_v1|draw_shapes_shared_v2|draw_sharing_v3):[A-Z0-9.-]{1,10}$|^stock_draw_shapes_(?:v1|optional_v3):[A-Z0-9.-]{1,10}:(?:5m|15m|60m|4h|1d|1w|1M|1y)$/;
     const isBackupKey=key=>exactBackupKeys.has(key)||backupDynamicKey.test(key);
     function readChartSettings(){
@@ -5187,6 +5282,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       if(key==='stock_chart_theme_v1')return ['auto','light','dark','black'].includes(value);
       if(/^stock_(?:vp|cp)/.test(key))return /^[A-Za-z0-9#.+-]{1,64}$/.test(value);
       let parsed;try{parsed=JSON.parse(value);}catch{return false;}
+      if(key===favoriteSymbolsKey)return validFavoriteList(parsed);
       if(key==='stock_draw_lock_v1'&&typeof parsed!=='boolean')return false;
       if(key.startsWith('stock_draw_sharing_v3:')&&parsed!==null&&!validTimeframes.has(parsed))return false;
       if((key==='stock_active_indicators_v1'||key==='stock_bb_presets_v1'||key.startsWith('stock_draw_shapes_'))&&!Array.isArray(parsed))return false;
