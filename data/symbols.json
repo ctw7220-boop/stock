@@ -29,5 +29,12 @@
   {
     "code": "010060",
     "name": "OCI홀딩스"
+  },
+  {
+    "code": "QBTS",
+    "name": "디웨이브 퀀텀",
+    "market": "US",
+    "exchange": "NASDAQ",
+    "currency": "USD"
   }
 ]
