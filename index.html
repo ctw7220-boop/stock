@@ -1043,6 +1043,55 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
  .mobile-chart :is(#indPickerClose,#drawPickerClose,#symbolPickerClose,#settingClose,#drawOptionClose,#positionClose,#mainSettingsClose){flex-basis:48px;width:48px;min-width:48px;height:48px;min-height:48px}
  .mobile-chart :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-foot,.dialog-foot,.mobile-modal-foot)>button{min-height:52px}
 }
+
+/* Larger mobile reading typography; desktop and chart behavior remain unchanged. */
+.mobile-chart .toolbar{--toolbar-control-height:70px}
+.mobile-chart #symbolMobileName{font-size:clamp(16px,4.9vw,22px)}
+.mobile-chart #symbolMobileCode{font-size:clamp(14px,3.9vw,17px)}
+.mobile-chart .tf-display,.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:clamp(16px,4.8vw,22px);line-height:1.12}
+.mobile-chart .tf-display::after{font-size:15px}
+.mobile-chart #activeIndicatorStrip,.mobile-chart #activeIndicatorStrip .active-ind-chip{height:52px;min-height:52px;max-height:52px}
+.mobile-chart #activeIndicatorStrip .active-ind-chip button{font-size:21px}
+.mobile-chart #activeIndicatorStrip .active-ind-chip .ind-x{font-size:28px;width:46px}
+.mobile-chart #positionQuote{font-size:23px}
+.mobile-chart #positionPanel .position-quote>span,.mobile-chart #positionPanel .position-result{font-size:17px}
+.mobile-chart #positionPanel :is(#positionAsOf,#positionEntrySummary,#chartRefreshStatus,#positionQuickMessage){font-size:16px}
+.mobile-chart #positionPanel .position-quick-actions button{font-size:18px}
+.mobile-chart .position-grip{font-size:15px}
+.mobile-chart .position-grip-projection,.mobile-chart .position-grip-rate{font-size:14px}
+.mobile-chart #candleTooltip,.mobile-chart #drawHint,.mobile-chart #vpTools{font-size:18px}
+.mobile-chart #lowerPanePager span{font-size:18px}
+.mobile-chart #lowerPanePager button,.mobile-chart #drawSelectionBar button,.mobile-chart #vpTools button{font-size:19px}
+.mobile-chart :is(#indMenu,#drawMenu,#symbolPicker,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings)[open]{font-size:23px}
+.mobile-chart :is(#indMenu,#drawMenu,#symbolPicker,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-head,.stock-dialog-head,.dialog-head) strong{font-size:30px}
+.mobile-chart :is(#indPickerClose,#drawPickerClose,#symbolPickerClose,#settingClose,#drawOptionClose,#positionClose,#mainSettingsClose){font-size:35px}
+.mobile-chart :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-foot,.dialog-foot,.mobile-modal-foot)>button{font-size:25px;min-height:66px}
+.mobile-chart :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog) .ind-row,.mobile-chart #indMenu #indPickerList .ind-row{font-size:23px;min-height:69px}
+.mobile-chart :is(#indMenu,#drawMenu) .ind-item,.mobile-chart #drawMenu .draw-choice,.mobile-chart #drawMenu #drawShareLabel{font-size:24px}
+.mobile-chart #drawMenu :is(.draw-lock-state,#drawShareState),.mobile-chart #symbolPickerList .stock-pick-row small,.mobile-chart #mainSettings .stock-setting-action small{font-size:19px}
+.mobile-chart :is(#indSearch,#symbolSearch){font-size:23px}
+.mobile-chart #symbolPickerList .stock-pick-row{font-size:25px}
+.mobile-chart #symbolPicker .stock-market-filter button{font-size:21px}
+.mobile-chart :is(#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(input[type=number],select){font-size:22px}
+.mobile-chart :is(#indicatorDialog,#drawDialog,#mainSettings) :is(.stock-slider-value,.draw-range output){font-size:20px}
+.mobile-chart #mainSettings .stock-setting-action,.mobile-chart #positionDialog :is(.position-field,.position-check,.position-target-head,.position-fees summary){font-size:23px}
+.mobile-chart #indicatorDialog :is(.divergence-option-note,.ind-section-title),.mobile-chart #drawDialog .fib-level-note,.mobile-chart #positionDialog .position-note,.mobile-chart #positionDialog .position-target-group small,.mobile-chart #positionDialog #positionFeeNote{font-size:18px}
+.mobile-chart #chartMessageTitle{font-size:28px}
+.mobile-chart #chartMessageBody,.mobile-chart #chartMessagePopup button{font-size:23px}
+/* Dense tables use compact numeric fields so every control stays reachable. */
+.mobile-chart #indicatorDialog .avg-line :is(input[type=number],select),.mobile-chart #positionDialog .position-target-row input[type=number]{font-size:17px}
+.mobile-chart #drawDialog .fib-level-editor input{font-size:20px}
+@media(max-width:359px){
+ .mobile-chart #symbolMobileName{font-size:16px}
+ .mobile-chart .tf-display,.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:15px}
+ .mobile-chart #symbolMobileCode{font-size:13px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .mobile-chart .toolbar{--toolbar-control-height:48px}
+ .mobile-chart #activeIndicatorStrip,.mobile-chart #activeIndicatorStrip .active-ind-chip{height:42px;min-height:42px;max-height:42px}
+ .mobile-chart :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-foot,.dialog-foot,.mobile-modal-foot)>button{min-height:52px}
+}
+
 </style>
 </head>
 <body>
@@ -1464,7 +1513,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     function themeColor(name){return getComputedStyle(root).getPropertyValue('--'+name).trim();}
     function chartThemeOptions(){
       const base=themeColor('bg'),text=themeColor('text'),grid=themeColor('grid'),border=themeColor('axis-border'),cross=themeColor('crosshair'),label=themeColor('crosshair-label');
-      return {layout:{background:{color:base},textColor:text,fontSize:root.classList.contains('mobile-chart')?18:12,panes:{separatorColor:border,separatorHoverColor:cross}},
+      return {layout:{background:{color:base},textColor:text,fontSize:root.classList.contains('mobile-chart')?20:12,panes:{separatorColor:border,separatorHoverColor:cross}},
         grid:{vertLines:{color:grid},horzLines:{color:grid}},
         leftPriceScale:{borderColor:border},rightPriceScale:{borderColor:border},timeScale:{borderColor:border},
         crosshair:{vertLine:{color:cross,labelBackgroundColor:label},horzLine:{color:cross,labelBackgroundColor:label}}};
@@ -3539,19 +3588,20 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
           }
           const sourceLabel=divergenceSources.get(k)==='sig'?' 신호선':divergenceSources.get(k)==='hist'&&k!=='mao'?' 막대':'';
           const label=(main?k.toUpperCase()+sourceLabel+' ':sourceLabel.trim()?(sourceLabel.trim()+' '):'')+divergenceNames[kind]+(confirmed?'':' 미확정');
-          ctx.font=(mobileLayout.matches?13:12)+'px system-ui, sans-serif';ctx.textBaseline='middle';
+          const labelFont=mobileLayout.matches?15:12,labelHeight=mobileLayout.matches?18:14,labelGap=labelHeight+1,labelMargin=labelHeight/2+1;
+          ctx.font=labelFont+'px system-ui, sans-serif';ctx.textBaseline='middle';
           const tw=ctx.measureText(label).width+8,lx=Math.max(1,Math.min(w-tw-1,x2-tw/2));
-          let ly=Math.max(8,Math.min(ph-8,y2+sign*(c.divArrows?22:12)));
+          let ly=Math.max(labelMargin,Math.min(ph-labelMargin,y2+sign*(c.divArrows?22:12)));
           // Avoid label collisions between multiple indicators at the same price pivot.
           for(let tries=0;tries<5;tries++){
             const absY=top+ly;
-            if(!usedLabels.some(r=>r.pane===paneIndex&&lx<r.x+r.w&&lx+tw>r.x&&Math.abs(absY-r.y)<15))break;
-            ly=Math.max(8,Math.min(ph-8,ly+sign*16));
+            if(!usedLabels.some(r=>r.pane===paneIndex&&lx<r.x+r.w&&lx+tw>r.x&&Math.abs(absY-r.y)<labelGap))break;
+            ly=Math.max(labelMargin,Math.min(ph-labelMargin,ly+sign*(labelGap+1)));
           }
           const absY=top+ly;
-          if(!usedLabels.some(r=>r.pane===paneIndex&&lx<r.x+r.w&&lx+tw>r.x&&Math.abs(absY-r.y)<15)){
+          if(!usedLabels.some(r=>r.pane===paneIndex&&lx<r.x+r.w&&lx+tw>r.x&&Math.abs(absY-r.y)<labelGap)){
             usedLabels.push({pane:paneIndex,x:lx,w:tw,y:absY});
-            ctx.globalAlpha=1;ctx.fillStyle=themeColor('panel');ctx.fillRect(lx,ly-7,tw,14);
+            ctx.globalAlpha=1;ctx.fillStyle=themeColor('panel');ctx.fillRect(lx,ly-labelHeight/2,tw,labelHeight);
             ctx.fillStyle=color;ctx.fillText(label,lx+4,ly);
           }
         }
@@ -3577,7 +3627,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     setInterval(()=>{if(divergenceSignals.size&&!document.hidden)scheduleDivergenceDraw();},200);
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
-    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{fontSize:mobileLayout.matches?18:12,panes:{enableResize:!mobileLayout.matches}}});
+    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{fontSize:mobileLayout.matches?20:12,panes:{enableResize:!mobileLayout.matches}}});
     const compactToggle=document.getElementById('positionCompactToggle');
     positionPanel.dataset.mobileExpanded='false';
     compactToggle.onclick=e=>{e.stopPropagation();const on=positionPanel.dataset.mobileExpanded!=='true';positionPanel.dataset.mobileExpanded=String(on);compactToggle.setAttribute('aria-expanded',String(on));compactToggle.textContent=on?'▴':'▾';compactToggle.title=on?'가격선 메뉴 접기':'가격선 메뉴 펼치기';compactToggle.setAttribute('aria-label',on?'현재가 및 가격선 메뉴 접기':'현재가 및 가격선 메뉴 펼치기');schedulePositionRail();};
@@ -4184,7 +4234,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
           const firstLabel=measurePriceNames[m.startField],lastLabel=measurePriceNames[m.endField];
           const title=pending?'시작 '+firstLabel:sign+m.rate.toFixed(2)+'%';
           const detail=pending?fmt(m.start):firstLabel+' '+fmt(m.start)+' → '+lastLabel+' '+fmt(m.end);
-          const font=mobileLayout.matches?16:13;
+          const font=mobileLayout.matches?18:13;
           ctx.font='bold '+font+'px sans-serif';const tw=ctx.measureText(title).width;
           ctx.font=(font-2)+'px sans-serif';const dw=ctx.measureText(detail).width;
           const bw=Math.min(w-8,Math.max(tw,dw)+18),bh=font*2+15;
@@ -4200,7 +4250,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
           }
           ctx.restore();return;
         }
-        ctx.setLineDash([]);ctx.font=(mobileLayout.matches?14:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
+        ctx.setLineDash([]);ctx.font=(mobileLayout.matches?16:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
         for(const q of g.list){
           if(!q.label)continue;
           if(s.type==='cycle'){if(q.x>=0&&q.x<=w)ctx.fillText(q.label,Math.min(q.x+4,w-45),Math.min(h-3,20));}
