@@ -3843,6 +3843,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     }
 
     const quickTrendKey='stock_quick_trend_v1';
+    const quickTrendPreferenceKey='stock_quick_trend_enabled_v1';
     const quickTrendKinds=['rsi','macd','mao'];
     const quickTrendFlags=['divBull','divBear','divHiddenBull','divHiddenBear','divPrice','divPane','divArrows'];
     const quickTrendAllowed=[...quickTrendFlags,'mainOn','histOn'];
@@ -3867,7 +3868,11 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       quickTrendButton.setAttribute('aria-label',quickTrendButton.title);
     }
     function storeQuickTrendSnapshot(){
-      try{if(quickTrendSnapshot)localStorage.setItem(quickTrendKey,JSON.stringify(quickTrendSnapshot));else localStorage.removeItem(quickTrendKey);}catch{}
+      try{
+        if(quickTrendSnapshot)localStorage.setItem(quickTrendKey,JSON.stringify(quickTrendSnapshot));
+        else localStorage.removeItem(quickTrendKey);
+        localStorage.setItem(quickTrendPreferenceKey,String(!!quickTrendSnapshot));
+      }catch{}
       updateQuickTrendButton();
     }
     function clearQuickTrendSnapshot(){quickTrendSnapshot=null;storeQuickTrendSnapshot();}
@@ -3875,6 +3880,20 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       const next=Object.fromEntries(quickTrendFlags.map(k=>[k,1]));
       if(!config.mainOn&&!config.signalOn&&!config.histOn)next[kind==='mao'?'histOn':'mainOn']=1;
       return next;
+    }
+    function activateQuickTrend(){
+      if(quickTrendSnapshot)return;
+        const snapshot={version:1,page:Math.max(0,Math.min(4,lowerPage)),indicators:{}};
+        for(const k of quickTrendKinds){
+          const config=cfg(k),next=quickTrendChanges(config,k),flags={};
+          for(const key of Object.keys(next))flags[key]=Number(config[key])===1?1:0;
+          snapshot.indicators[k]={active:activeIndicators.has(k),flags};
+          custom[k]={...config,...next};activeIndicators.add(k);
+        }
+        quickTrendSnapshot=snapshot;storeQuickTrendSnapshot();
+        // Preserve the user's configured number of lower panes; make the first trend indicator visible.
+        const state=lowerPageState(activeIndicators,0,lowerPageLimit());
+        lowerPage=Math.max(0,Math.floor(state.keys.indexOf('rsi')/lowerPageLimit()));
     }
     function toggleQuickTrend(){
       const range=chart.timeScale().getVisibleLogicalRange();
@@ -3888,19 +3907,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
         }
         lowerPage=previous.page;
         clearQuickTrendSnapshot();
-      }else{
-        const snapshot={version:1,page:Math.max(0,Math.min(4,lowerPage)),indicators:{}};
-        for(const k of quickTrendKinds){
-          const config=cfg(k),next=quickTrendChanges(config,k),flags={};
-          for(const key of Object.keys(next))flags[key]=Number(config[key])===1?1:0;
-          snapshot.indicators[k]={active:activeIndicators.has(k),flags};
-          custom[k]={...config,...next};activeIndicators.add(k);
-        }
-        quickTrendSnapshot=snapshot;storeQuickTrendSnapshot();
-        // Preserve the user's configured number of lower panes; make the first trend indicator visible.
-        const state=lowerPageState(activeIndicators,0,lowerPageLimit());
-        lowerPage=Math.max(0,Math.floor(state.keys.indexOf('rsi')/lowerPageLimit()));
-      }
+      }else{activateQuickTrend();}
       indCheckboxes.forEach(cb=>{if(quickTrendKinds.includes(cb.value))cb.checked=activeIndicators.has(cb.value);});
       persistActiveIndicators();save();
       if(range)chart.timeScale().setVisibleLogicalRange(range);
@@ -3911,6 +3918,23 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     if(quickTrendSnapshot&&activeIndicators.has('rsi')){
       const state=lowerPageState(activeIndicators,0,lowerPageLimit());
       lowerPage=Math.max(0,Math.floor(state.keys.indexOf('rsi')/lowerPageLimit()));
+    }
+    function initializeDefaultChartButtons(){
+      let preference=null;
+      try{preference=localStorage.getItem(quickTrendPreferenceKey);}catch{}
+      const firstSetup=preference!=='true'&&preference!=='false';
+      if(firstSetup)setPositionPanelVisibility(true);
+      if(!quickTrendSnapshot&&(firstSetup||preference==='true')){
+        activateQuickTrend();
+        indCheckboxes.forEach(cb=>{if(quickTrendKinds.includes(cb.value))cb.checked=activeIndicators.has(cb.value);});
+        persistActiveIndicators();
+        try{localStorage.setItem('stock_indicator_options',JSON.stringify(custom));}catch{}
+        refreshLabels();scheduleIndicatorDismiss();
+      }else if(firstSetup&&quickTrendSnapshot){
+        // Existing active mode from the previous version: retain its original undo snapshot.
+        storeQuickTrendSnapshot();
+      }
+      updateQuickTrendButton();
     }
     function clearDivergenceSignals(){divergenceSignals.clear();scheduleDivergenceDraw();}
     function scheduleDivergenceDraw(){if(!divergenceSignals.size&&divergenceCanvas.hidden)return;if(!divergenceFrame)divergenceFrame=requestAnimationFrame(()=>{divergenceFrame=0;drawDivergences();});}
@@ -5115,7 +5139,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     themeSelect.addEventListener('change',()=>applyThemePreference(themeSelect.value,true));
     mobileLayout.addEventListener('change',()=>{if(themeSelect.value==='auto')applyThemePreference('auto');});
     // Chart keys only; no credentials, cookies or unrelated localStorage.
-    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,mobilePaneRatioKey,quickTrendKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
+    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,mobilePaneRatioKey,quickTrendKey,quickTrendPreferenceKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
     const backupDynamicKey=/^stock_(?:position_v1|draw_shapes_shared_v2|draw_sharing_v3):[A-Z0-9.-]{1,10}$|^stock_draw_shapes_(?:v1|optional_v3):[A-Z0-9.-]{1,10}:(?:5m|15m|60m|4h|1d|1w|1M|1y)$/;
     const isBackupKey=key=>exactBackupKeys.has(key)||backupDynamicKey.test(key);
     function readChartSettings(){
@@ -5129,7 +5153,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       if(key===pcPaneLimitKey||key===mobilePaneLimitKey)return /^[1-4]$/.test(value);
       if(key===mobilePaneRatioKey){try{return validMobilePaneRatios(JSON.parse(value));}catch{return false;}}
       if(key===quickTrendKey){try{return validateQuickTrendSnapshot(JSON.parse(value));}catch{return false;}}
-      if(key===quickDrawRailKey||key===positionPanelVisibleKey)return value==='true'||value==='false';
+      if(key===quickDrawRailKey||key===positionPanelVisibleKey||key===quickTrendPreferenceKey)return value==='true'||value==='false';
       if(key==='stock_chart_theme_v1')return ['auto','light','dark','black'].includes(value);
       if(/^stock_(?:vp|cp)/.test(key))return /^[A-Za-z0-9#.+-]{1,64}$/.test(value);
       let parsed;try{parsed=JSON.parse(value);}catch{return false;}
@@ -5191,6 +5215,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       }catch(err){backupMessage.textContent=err.message||'복원할 수 없습니다.';}
       finally{backupFile.value='';}
     };
+    initializeDefaultChartButtons();
     vpUpdateTools();
     init().finally(()=>scheduleRefresh());
   </script>
