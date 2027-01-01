@@ -743,12 +743,86 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
  .mobile-chart #drawMenu{max-height:max(60px,calc(var(--visible-height,100dvh) - var(--draw-menu-top,100px) - 8px))}
 }
 
+
+/* Mobile compact single-row navigation; desktop retains its existing controls. */
+#symbolMobileLabel{display:none}
+.mobile-chart .toolbar{
+ --toolbar-control-height:58px;
+ grid-template-columns:minmax(0,1.75fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,.85fr) 40px;
+ grid-template-rows:auto;gap:3px;
+}
+.mobile-chart #tfGroup,.mobile-chart #mobileTfSelectors,.mobile-chart #indicatorToolRow{display:contents!important}
+.mobile-chart #symbolTopRow{grid-column:1;grid-row:1;width:100%;min-width:0}
+.mobile-chart #symbolPickerButton{width:100%;max-width:100%;height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height);padding:0 2px;text-align:center;flex:1 1 0}
+.mobile-chart #symbolDesktopLabel{display:none}
+.mobile-chart #symbolMobileLabel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;min-width:0;overflow:hidden}
+.mobile-chart #symbolMobileName{font-size:clamp(15px,4.2vw,19px);font-weight:750;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile-chart #symbolMobileCode{font-size:12px;font-weight:650;line-height:1.1}
+.mobile-chart .mobile-tf-wrap{position:relative;display:grid;grid-row:1;min-width:0;height:var(--toolbar-control-height);border:1px solid var(--border);background:var(--surface);color:var(--strong);border-radius:7px;box-sizing:border-box;overflow:hidden}
+.mobile-chart #intradayWrap{grid-column:2}
+.mobile-chart #calendarWrap{grid-column:3}
+.mobile-chart .mobile-tf-wrap:has(select.active){background:#2962ff;color:white;border-color:#2962ff}
+.mobile-chart .mobile-tf-wrap:focus-within{outline:2px solid #2962ff;outline-offset:-2px}
+.mobile-chart .mobile-tf-wrap select{position:absolute;inset:0;opacity:0;width:100%;height:100%;max-width:none;cursor:pointer;z-index:1}
+.mobile-chart .tf-display{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(15px,4.1vw,18px);line-height:1.2;font-weight:750;white-space:nowrap;pointer-events:none}
+.mobile-chart .tf-display::after{content:"▾";font-size:12px;line-height:1;margin-top:3px}
+.mobile-chart #indWrapper{grid-column:4;grid-row:1}
+.mobile-chart #drawWrapper{grid-column:5;grid-row:1}
+.mobile-chart #indWrapper,.mobile-chart #drawWrapper{min-width:0;width:100%;max-width:100%}
+.mobile-chart #indToggleBtn,.mobile-chart #drawToggle,.mobile-chart #drawToggle.active{font-size:0!important;padding:0!important;white-space:normal;width:100%;height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height)}
+.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:clamp(15px,4.2vw,18px);font-weight:750;line-height:1.18;white-space:pre-line;display:block}
+.mobile-chart #indToggleBtn::after{content:"지표\a ▾"}
+.mobile-chart #drawToggle::after{content:attr(data-mobile-label)}
+.mobile-chart #mainSettingsButton{grid-column:6;grid-row:1;width:100%;height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height);font-size:27px}
+.mobile-chart #symbolPickerButton,.mobile-chart #indToggleBtn,.mobile-chart #drawToggle,.mobile-chart #mainSettingsButton{border-radius:7px;font-weight:750}
+.mobile-chart #activeIndicatorStrip{grid-column:1/-1;grid-row:2;height:44px;min-height:44px;max-height:44px;gap:4px}
+.mobile-chart #activeIndicatorStrip .active-ind-chip{height:44px}
+.mobile-chart #activeIndicatorStrip .active-ind-chip button{font-size:17px;font-weight:600}
+.mobile-chart #activeIndicatorStrip .active-ind-chip .ind-x{font-size:24px;width:40px}
+.mobile-chart #positionQuote{font-size:19px}
+.mobile-chart #positionPanel .position-quote>span,.mobile-chart #positionPanel .position-result{font-size:13px}
+.mobile-chart #chartRefreshStatus{font-size:12px}
+.mobile-chart #lowerPanePager span{font-size:15px}
+.mobile-chart #drawMenu .draw-choice,.mobile-chart #symbolPickerList .stock-pick-row,.mobile-chart #indMenu .ind-item{font-size:18px}
+@media(orientation:landscape) and (max-height:520px){
+ .mobile-chart .toolbar{--toolbar-control-height:46px;grid-template-columns:minmax(0,1.75fr) minmax(0,1.25fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,.85fr) 44px}
+ .mobile-chart #activeIndicatorStrip,.mobile-chart #activeIndicatorStrip .active-ind-chip{height:38px;min-height:38px;max-height:38px}
+}
+
+/* Dedicated right-side icon rail: never covers the price axis or volume-profile labels. */
+#chartMainWrap{--draw-rail-width:42px}
+#quickDrawRail{position:absolute;right:0;top:0;bottom:0;width:var(--draw-rail-width);box-sizing:border-box;display:flex;flex-direction:column;gap:3px;padding:3px 2px;border-left:1px solid var(--border);background:var(--panel);z-index:30;overflow:hidden;touch-action:manipulation;user-select:none}
+#quickDrawRail[hidden]{display:none!important}
+#quickDrawRail .quick-draw-fixed{display:flex;flex-direction:column;gap:3px;flex:0 0 auto}
+#quickDrawRail .quick-draw-list{display:flex;flex-direction:column;gap:3px;flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y}
+#quickDrawRail .quick-draw-list::-webkit-scrollbar{display:none}
+#quickDrawRail button{appearance:none;display:flex;align-items:center;justify-content:center;flex:0 0 auto;width:100%;height:36px;min-width:0;padding:0;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--strong);font-size:22px;line-height:1;cursor:pointer;box-sizing:border-box;touch-action:manipulation}
+#quickDrawRail button:hover:not(:disabled){background:var(--hover)}
+#quickDrawRail button[aria-pressed="true"]{background:#2962ff;border-color:#2962ff;color:#fff}
+#quickDrawRail button:disabled{opacity:.4;cursor:default}
+#quickDrawRail button:focus-visible{outline:2px solid #2962ff;outline-offset:-2px}
+#quickDrawRail .draw-icon,#quickDrawRail .draw-tool-icon{color:inherit;border-color:currentColor;margin:0}
+#quickDrawRail .draw-tool-icon{width:auto;font-size:23px;line-height:1}
+#quickDrawRail .draw-icon{width:20px;height:15px}
+#quickDrawRail .draw-icon.long{width:12px;height:24px}
+#quickDrawRail .quick-draw-list button{touch-action:pan-y}
+#mobilePaneLimitRow{display:none;align-items:center;justify-content:space-between;gap:10px;flex-direction:row;cursor:default;min-width:0}
+#mobilePaneLimitRow .stock-slider{flex:0 1 140px;min-width:0}
+#mobilePaneLimitRow .stock-slider-value{min-width:33px}
+#quickDrawRailSetting{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row;cursor:default}
+#quickDrawRailOn{width:22px;height:22px;accent-color:#2962ff;flex:0 0 auto}
+.mobile-chart #chartMainWrap{--draw-rail-width:44px}
+.mobile-chart #quickDrawRail button{height:42px;font-size:24px}
+.mobile-chart #quickDrawRail .draw-tool-icon{font-size:25px}
+.mobile-chart #mobilePaneLimitRow{display:flex}
+.mobile-chart #mobilePaneLimitRow input[type=range]{min-height:36px}
+@media(orientation:landscape) and (max-height:520px){.mobile-chart #quickDrawRail button{height:36px}}
 </style>
 </head>
 <body>
   <div class="toolbar">
     <div id="symbolTopRow">
-      <button type="button" class="ind-toggle-btn" id="symbolPickerButton" aria-haspopup="dialog" aria-controls="symbolPicker" aria-expanded="false">종목 선택 ▾</button>
+      <button type="button" class="ind-toggle-btn" id="symbolPickerButton" aria-haspopup="dialog" aria-controls="symbolPicker" aria-expanded="false"><span id="symbolDesktopLabel">종목 선택 ▾</span><span id="symbolMobileLabel"><strong id="symbolMobileName">종목</strong><small id="symbolMobileCode">선택 ▾</small></span></button>
       <select id="symbolSelect" hidden disabled aria-hidden="true" tabindex="-1"><option value="">종목 목록 불러오는 중</option></select>
     </div>
 
@@ -762,14 +836,14 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
       <button type="button" class="tf-btn" data-tf="1M">월봉</button>
       <button type="button" class="tf-btn" data-tf="1y">년봉</button>
       <div id="mobileTfSelectors" aria-label="시간봉 선택">
-        <select id="mobileIntradayTf" class="mobile-tf-select" aria-label="분봉 및 시간봉 선택">
+        <label class="mobile-tf-wrap" id="intradayWrap"><span class="tf-display" id="intradayDisplay" aria-hidden="true">분·시간</span><select id="mobileIntradayTf" class="mobile-tf-select" aria-label="분봉 및 시간봉 선택">
           <option value="" disabled selected>분·시간봉</option>
           <option value="5m">5분봉</option><option value="15m">15분봉</option><option value="60m">60분봉</option><option value="4h">4시간봉</option>
-        </select>
-        <select id="mobileCalendarTf" class="mobile-tf-select" aria-label="일봉 주봉 월봉 년봉 선택">
+        </select></label>
+        <label class="mobile-tf-wrap" id="calendarWrap"><span class="tf-display" id="calendarDisplay" aria-hidden="true">일봉</span><select id="mobileCalendarTf" class="mobile-tf-select" aria-label="일봉 주봉 월봉 년봉 선택">
           <option value="" disabled>일·주·월·년봉</option>
           <option value="1d" selected>일봉</option><option value="1w">주봉</option><option value="1M">월봉</option><option value="1y">년봉</option>
-        </select>
+        </select></label>
       </div>
     </div>
 
@@ -819,14 +893,14 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     </div>
 
     <div class="ind-wrapper" id="drawWrapper">
-      <button type="button" class="ind-toggle-btn" id="drawToggle" aria-expanded="false" aria-controls="drawMenu">도구 선택 ▾</button>
+      <button type="button" class="ind-toggle-btn" id="drawToggle" data-mobile-label="도구&#10;▾" aria-expanded="false" aria-controls="drawMenu">도구 선택 ▾</button>
       <div class="ind-menu" id="drawMenu">
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice draw-clear-all" id="drawClearAll" aria-label="현재 도형 모두 삭제" disabled><span class="draw-tool-icon" aria-hidden="true">×</span>모두 삭제</button></div>
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawUndo" disabled><span class="draw-tool-icon" aria-hidden="true">↶</span>이전 돌아가기</button></div>
         <div class="ind-row draw-manage-row"><button type="button" class="draw-choice" id="drawLockAll" aria-pressed="false"><span class="draw-tool-icon" id="drawLockIcon" aria-hidden="true">🔓</span><span>전체 도형 고정</span><span id="drawLockState" class="draw-lock-state">꺼짐</span></button></div>
         <div class="ind-row draw-manage-row"><label class="ind-item" id="drawShareLabel"><input type="checkbox" id="drawShare" disabled><span>공유</span><span id="drawShareState">시간봉별</span></label></div>
         <div class="draw-menu-separator" aria-hidden="true"></div>
-        <div class="ind-row"><button type="button" class="draw-choice" id="drawMeasure"><span class="draw-tool-icon" aria-hidden="true">%</span>등락률 측정 (종가)</button><button type="button" class="ind-gear" id="drawMeasureGear" aria-label="등락률 측정 기본 설정">⚙</button></div>
+        <div class="ind-row"><button type="button" class="draw-choice" id="drawMeasure"><span class="draw-tool-icon" aria-hidden="true">%</span>등락률 측정 (가까운 봉 가격)</button><button type="button" class="ind-gear" id="drawMeasureGear" aria-label="등락률 측정 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawRect"><span class="draw-icon rect"></span>사각형</button><button type="button" class="ind-gear" id="drawRectGear" aria-label="사각형 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawEllipse"><span class="draw-icon ellipse"></span>타원</button><button type="button" class="ind-gear" id="drawEllipseGear" aria-label="타원 기본 설정">⚙</button></div>
         <div class="ind-row"><button type="button" class="draw-choice" id="drawLongRect"><span class="draw-icon rect long"></span>긴 사각형</button><button type="button" class="ind-gear" id="drawLongRectGear" aria-label="긴 사각형 기본 설정">⚙</button></div>
@@ -864,6 +938,11 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
       <label for="pcPaneLimit"><strong>PC 하단 지표 표시 개수</strong></label>
       <span class="stock-slider"><input type="range" id="pcPaneLimit" min="1" max="4" step="1" value="3"><output id="pcPaneLimitValue" class="stock-slider-value">3개</output></span>
     </div>
+    <div class="stock-setting-action" id="mobilePaneLimitRow">
+      <label for="mobilePaneLimit"><strong>모바일 하단 지표 개수</strong></label>
+      <span class="stock-slider"><input type="range" id="mobilePaneLimit" min="1" max="4" step="1" value="2"><output id="mobilePaneLimitValue" class="stock-slider-value">2개</output></span>
+    </div>
+    <label class="stock-setting-action" id="quickDrawRailSetting"><strong>우측 도구 단축 모음</strong><input type="checkbox" id="quickDrawRailOn" checked></label>
     <div class="stock-setting-action" id="chartRefreshSettings">
       <div class="refresh-setting-row"><label for="autoRefreshOn"><strong>차트 자동 갱신</strong></label><input id="autoRefreshOn" type="checkbox" checked></div>
       <div class="refresh-setting-row"><label for="autoRefreshInterval">확인 주기</label><select id="autoRefreshInterval"><option value="30">30초</option><option value="60" selected>1분</option><option value="180">3분</option><option value="300">5분</option></select></div>
@@ -1064,6 +1143,9 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
       mobileCalendarTf.value=intraday?'':tf;
       mobileIntradayTf.classList.toggle('active',intraday);
       mobileCalendarTf.classList.toggle('active',!intraday);
+      const shortLabels={'5m':'5분','15m':'15분','60m':'60분','4h':'4시간','1d':'일봉','1w':'주봉','1M':'월봉','1y':'년봉'};
+      document.getElementById('intradayDisplay').textContent=intraday?shortLabels[tf]:'분·시간';
+      document.getElementById('calendarDisplay').textContent=intraday?'일~년':shortLabels[tf];
     }
     syncTimeframeControls(currentTf);
     function persistLastChart(symbol,tf){try{localStorage.setItem(lastChartKey,JSON.stringify({symbol,tf}));}catch{}}
@@ -1147,7 +1229,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     function themeColor(name){return getComputedStyle(root).getPropertyValue('--'+name).trim();}
     function chartThemeOptions(){
       const base=themeColor('bg'),text=themeColor('text'),grid=themeColor('grid'),border=themeColor('axis-border'),cross=themeColor('crosshair'),label=themeColor('crosshair-label');
-      return {layout:{background:{color:base},textColor:text,fontSize:root.classList.contains('mobile-chart')?14:12,panes:{separatorColor:border,separatorHoverColor:cross}},
+      return {layout:{background:{color:base},textColor:text,fontSize:root.classList.contains('mobile-chart')?16:12,panes:{separatorColor:border,separatorHoverColor:cross}},
         grid:{vertLines:{color:grid},horzLines:{color:grid}},
         leftPriceScale:{borderColor:border},rightPriceScale:{borderColor:border},timeScale:{borderColor:border},
         crosshair:{vertLine:{color:cross,labelBackgroundColor:label},horzLine:{color:cross,labelBackgroundColor:label}}};
@@ -1336,8 +1418,8 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
 
       const boxW = tooltipEl.offsetWidth || 180;
       const boxH = tooltipEl.offsetHeight || 160;
-      const maxW = chartWrapper.clientWidth;
-      const maxH = chartWrapper.clientHeight;
+      const maxW = chartContainer.clientWidth;
+      const maxH = chartContainer.clientHeight;
       const gap = 12;
 
       let left = x + gap;
@@ -2080,6 +2162,11 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     function refreshBlocked(){
       return loadingChart||activePlotPointers.size>0||drawingTools.isBusy()||positionDrag||positionPickField||positionQuickState||vpPhase||gesture||adjust>=0||document.querySelector('dialog[open]');
     }
+    function fitInitialChartRange(data){
+      const scale=chart.timeScale(), count=100;
+      if(!mobileLayout.matches||data.length<=count){scale.fitContent();return;}
+      scale.setVisibleLogicalRange({from:data.length-count,to:data.length-1+3});
+    }
     function applyRefreshedCandles(data,symbol,tf){
       const old=currentData,range=chart.timeScale().getVisibleLogicalRange();
       const nextRange=restoredLogicalRange(old,data,range);
@@ -2093,7 +2180,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
           vpUpdateTools();drawingTools.refreshData();
         }else{vpResetRange();drawingTools.load(symbol,tf);}
         applyIndicators();hideTooltip();schedulePositionRail();vpSchedule();scheduleDivergenceDraw();
-        if(nextRange&&sameContext)chart.timeScale().setVisibleLogicalRange(nextRange);else chart.timeScale().fitContent();
+        if(nextRange&&sameContext)chart.timeScale().setVisibleLogicalRange(nextRange);else fitInitialChartRange(data);
       }catch(err){
         currentData=old;refreshDataMap(old);vpA=oldA;vpB=oldB;
         try{candleSeries.setData(old);vpUpdateTools();drawingTools.refreshData();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);vpSchedule();}catch{}
@@ -2204,7 +2291,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
         schedulePositionRail();
         applyIndicators();
         vpSchedule();
-        chart.timeScale().fitContent();
+        fitInitialChartRange(data);
         drawingTools.load(symbol,tf);
         vpSchedule();loadedChartKey=chartDataKey(symbol,tf);lastAppliedAt=Date.now();
         setRefreshStatus('갱신 '+clockText(lastAppliedAt));
@@ -2312,7 +2399,10 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     let symbolMarketFilter='ALL',symbolListRequest=0;
     function updateSymbolButton(){
       const item=symbolMeta.get(symbolSelect.value);
-      symbolPickerButton.textContent=item?item.name+' ('+item.code+') ▾':'종목 선택 ▾';
+      document.getElementById('symbolDesktopLabel').textContent=item?item.name+' ('+item.code+') ▾':'종목 선택 ▾';
+      document.getElementById('symbolMobileName').textContent=item?item.name:'종목';
+      document.getElementById('symbolMobileCode').textContent=item?item.code:'선택 ▾';
+      symbolPickerButton.setAttribute('aria-label',item?item.name+' ('+item.code+'), 종목 선택':'종목 선택');
       symbolPickerButton.title=item?item.name+' ('+item.code+')':'종목 선택';
     }
     function renderSymbolPicker(){
@@ -2404,8 +2494,20 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     function vpSchedule(){ if(!vpFrame) vpFrame=requestAnimationFrame(()=>{vpFrame=0; vpDraw();}); }
     let vpPriceLines=[];let vpLabels=[];
     const gutter=document.createElement('div');Object.assign(gutter.style,{position:'absolute',right:'0',top:'0',bottom:'0',pointerEvents:'none',background:'var(--bg)',overflow:'hidden'});const chartWrap=document.createElement('div');chartWrap.id='chartMainWrap';Object.assign(chartWrap.style,{position:'relative',flex:'1',minHeight:'0',width:'100%'});chartContainer.parentNode.insertBefore(chartWrap,chartContainer);chartWrap.append(chartContainer,gutter);chartWrap.style.height='100%';
+    const quickDrawRailKey='stock_quick_draw_rail_v1';
+    const quickDrawRail=document.createElement('nav');quickDrawRail.id='quickDrawRail';quickDrawRail.setAttribute('aria-label','빠른 그리기 도구');
+    const quickDrawRailOn=document.getElementById('quickDrawRailOn');
+    try{quickDrawRailOn.checked=localStorage.getItem(quickDrawRailKey)!=='false';}catch{}
+    quickDrawRail.hidden=!quickDrawRailOn.checked;chartWrap.append(quickDrawRail);
+    quickDrawRailOn.addEventListener('change',()=>{
+      const range=chart.timeScale().getVisibleLogicalRange();
+      quickDrawRail.hidden=!quickDrawRailOn.checked;
+      try{localStorage.setItem(quickDrawRailKey,String(quickDrawRailOn.checked));}catch{}
+      layoutGutter();if(range)chart.timeScale().setVisibleLogicalRange(range);
+      vpSchedule();schedulePositionRail();scheduleDivergenceDraw();
+    });
     const mobileLayout=matchMedia("(max-width: 700px), (max-width: 900px) and (pointer: coarse), (hover: none) and (pointer: coarse)");
-    function layoutGutter(){const on=activeIndicators.has('vp')&&vpGet('vpNames').checked;const n=on?Math.min(Math.max(80,Number(vpGet('vpGutter').value)||130),Math.floor(chartWrap.clientWidth*(mobileLayout.matches?.30:.42))):0;gutter.style.width=n+'px';chartContainer.style.width=`calc(100% - ${n}px)`;gutter.hidden=!on;chart.applyOptions({width:chartContainer.clientWidth,height:chartContainer.clientHeight});if(mobileLayout.matches) schedulePaneLayout();}
+    function layoutGutter(){const on=activeIndicators.has('vp')&&vpGet('vpNames').checked;const rail=quickDrawRail.hidden?0:quickDrawRail.offsetWidth;const usable=Math.max(0,chartWrap.clientWidth-rail);const n=on?Math.min(Math.max(80,Number(vpGet('vpGutter').value)||130),Math.floor(usable*(mobileLayout.matches?.30:.42))):0;gutter.style.width=n+'px';gutter.style.right=rail+'px';chartContainer.style.width=`calc(100% - ${n+rail}px)`;gutter.hidden=!on;chart.applyOptions({width:chartContainer.clientWidth,height:chartContainer.clientHeight});if(mobileLayout.matches) schedulePaneLayout();}
     function drawGutter(height){gutter.replaceChildren();const f=Math.max(10,Math.min(20,Number(vpGet('vpFont').value)||12)),gap=f+5;const arr=vpLabels.sort((a,b)=>a.y-b.y);let prev=-gap;for(const a of arr){a.pos=Math.max(a.y,prev+gap);prev=a.pos;}if(arr.length&&prev>height-gap/2){const shift=prev-height+gap/2;arr.forEach(a=>a.pos=Math.max(gap/2,a.pos-shift));}for(const a of arr){const el=document.createElement('div');el.textContent=a.name;Object.assign(el.style,{position:'absolute',top:a.pos+'px',transform:'translateY(-50%)',left:'4px',fontSize:f+'px',color:a.color,whiteSpace:'nowrap'});gutter.append(el);}}
 
     function vpDraw(){
@@ -2920,7 +3022,22 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     const pcPaneLimitKey='stock_pc_pane_limit_v1';
     function normalizePcPaneLimit(v){const n=Number(v);return Number.isInteger(n)&&n>=1&&n<=4?n:3;}
     let pcPaneLimit=3;try{pcPaneLimit=normalizePcPaneLimit(localStorage.getItem(pcPaneLimitKey));}catch{}
-    const lowerPageLimit=()=>mobileLayout.matches?(window.innerHeight<500?1:2):pcPaneLimit;
+    const mobilePaneLimitKey='stock_mobile_pane_limit_v1';
+    function normalizeMobilePaneLimit(v){const n=Number(v);return Number.isInteger(n)&&n>=1&&n<=4?n:2;}
+    let mobilePaneLimit=2;try{mobilePaneLimit=normalizeMobilePaneLimit(localStorage.getItem(mobilePaneLimitKey));}catch{}
+    const lowerPageLimit=()=>mobileLayout.matches?mobilePaneLimit:pcPaneLimit;
+    const mobileLimitSlider=document.getElementById('mobilePaneLimit'),mobileLimitOutput=document.getElementById('mobilePaneLimitValue');
+    mobileLimitSlider.value=mobilePaneLimit;mobileLimitOutput.textContent=mobilePaneLimit+'개';
+    mobileLimitSlider.addEventListener('input',()=>{mobileLimitOutput.textContent=mobileLimitSlider.value+'개';});
+    mobileLimitSlider.addEventListener('change',()=>{
+      const oldIndex=lowerPage*lowerPageLimit();
+      mobilePaneLimit=normalizeMobilePaneLimit(mobileLimitSlider.value);mobileLimitOutput.textContent=mobilePaneLimit+'개';
+      try{localStorage.setItem(mobilePaneLimitKey,String(mobilePaneLimit));}catch{}
+      if(!mobileLayout.matches)return;
+      lowerPage=Math.floor(oldIndex/lowerPageLimit());
+      const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);
+      vpSchedule();scheduleDivergenceDraw();
+    });
     const pcLimitSlider=document.getElementById('pcPaneLimit'),pcLimitOutput=document.getElementById('pcPaneLimitValue');
     pcLimitSlider.value=pcPaneLimit;pcLimitOutput.textContent=pcPaneLimit+'개';
     pcLimitSlider.addEventListener('input',()=>{pcLimitOutput.textContent=pcLimitSlider.value+'개';});
@@ -3151,7 +3268,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     setInterval(()=>{if(divergenceSignals.size&&!document.hidden)scheduleDivergenceDraw();},200);
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
-    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{fontSize:mobileLayout.matches?14:12,panes:{enableResize:!mobileLayout.matches}}});
+    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{fontSize:mobileLayout.matches?16:12,panes:{enableResize:!mobileLayout.matches}}});
     const compactToggle=document.getElementById('positionCompactToggle');
     positionPanel.dataset.mobileExpanded='false';
     compactToggle.onclick=e=>{e.stopPropagation();const on=positionPanel.dataset.mobileExpanded!=='true';positionPanel.dataset.mobileExpanded=String(on);compactToggle.setAttribute('aria-expanded',String(on));compactToggle.textContent=on?'▴':'▾';compactToggle.title=on?'가격선 메뉴 접기':'가격선 메뉴 펼치기';compactToggle.setAttribute('aria-label',on?'현재가 및 가격선 메뉴 접기':'현재가 및 가격선 메뉴 펼치기');schedulePositionRail();};
@@ -3187,7 +3304,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     // Allow genuine inner scroll regions and sliders only. A chart gesture must
     // never bubble into document scrolling; events still reach the chart itself.
     function mobileNativeGesture(target){
-      return !!target?.closest?.('#activeIndicatorStrip,#drawMenu,#indPickerList,#symbolPickerList,#settingBody,.stock-modal-scroll,.stock-settings-scroll,#chartMessageBody,#positionQuickEditor,input[type=range],select');
+      return !!target?.closest?.('#activeIndicatorStrip,#quickDrawRail,#drawMenu,#indPickerList,#symbolPickerList,#settingBody,.stock-modal-scroll,.stock-settings-scroll,#chartMessageBody,#positionQuickEditor,input[type=range],select');
     }
     document.addEventListener('touchmove',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
     chartContainer.addEventListener('wheel',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
@@ -3210,6 +3327,27 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
       defaults.measure={...defaults.rect,fill:false,line:'#7894b8'};
       const names={measure:'등락률 측정',rect:'사각형',ellipse:'타원',longRect:'긴 사각형',longEllipse:'긴 타원',vline:'수직선',hline:'수평선',trend:'추세선',cycle:'사이클 구간',fib:'피보나치 조정대',fibChannel:'피보나치 채널'};
       const ids={measure:'Measure',rect:'Rect',ellipse:'Ellipse',longRect:'LongRect',longEllipse:'LongEllipse',vline:'VLine',hline:'HLine',trend:'Trend',cycle:'Cycle',fib:'Fib',fibChannel:'FibChannel'};
+      const quickButtons=new Map();
+      const quickFixed=document.createElement('div'),quickList=document.createElement('div');
+      quickFixed.className='quick-draw-fixed';quickList.className='quick-draw-list';quickDrawRail.append(quickFixed,quickList);
+      function quickButton(parent,label,icon,onClick){
+        const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);
+        if(typeof icon==='string')b.textContent=icon;else if(icon)b.append(icon);
+        b.addEventListener('click',e=>{e.stopPropagation();onClick();});parent.append(b);return b;
+      }
+      const quickCancel=quickButton(quickFixed,'그리기 종료 (마우스 우클릭 / Esc)','×',()=>cancel());
+      const quickGear=quickButton(quickFixed,'선택 도구 기본 설정','⚙',()=>{if(mode)openOptions(mode);});
+      const quickOrder=['trend','hline','vline','rect','ellipse','longRect','longEllipse','cycle','fib','fibChannel','measure'];
+      for(const type of quickOrder){
+        const icon=el('draw'+ids[type]).firstElementChild.cloneNode(true);icon.setAttribute('aria-hidden','true');
+        const b=quickButton(quickList,names[type],icon,()=>{if(mode===type)cancel();else setMode(type);});
+        b.setAttribute('aria-pressed','false');quickButtons.set(type,b);
+      }
+      function syncQuickTools(){
+        const available=!locked&&!!key&&!!currentData.length;
+        for(const [type,b] of quickButtons){b.disabled=!available;b.setAttribute('aria-pressed',String(mode===type));}
+        quickCancel.disabled=!mode;quickGear.disabled=!mode||locked;
+      }
       const isLine=t=>['vline','hline','trend','cycle','fib','fibChannel','measure'].includes(t);
       const isFib=t=>t==='fib'||t==='fibChannel';
       const single=t=>t==='vline'||t==='hline';
@@ -3389,7 +3527,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
         el('drawLockAll').setAttribute('aria-pressed',String(locked));
         el('drawLockIcon').textContent=locked?'🔒':'🔓';
         el('drawLockState').textContent=locked?'켜짐':'꺼짐';
-        previous='';schedule();
+        syncQuickTools();previous='';schedule();
       }
       function closeMenu(){menu.classList.remove('open');toggle.setAttribute('aria-expanded','false');toggle.classList.toggle('active',!!mode);}
       function updateMode(){
@@ -3397,11 +3535,13 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
         surface.hidden=!ready;hint.hidden=!mode;
         toggle.classList.toggle('active',!!mode||menu.classList.contains('open'));
         toggle.textContent=mode?names[mode]+' ×':locked?'도구 선택 🔒 ▾':'도구 선택 ▾';
+        const compactNames={rect:'사각',ellipse:'타원',longRect:'사각',longEllipse:'타원',vline:'수직',hline:'수평',trend:'추세',cycle:'주기',fib:'피보',fibChannel:'채널',measure:'등락'};
+        toggle.dataset.mobileLabel=mode?(compactNames[mode]||'도구')+'\n×':locked?'도구\n🔒':'도구\n▾';
         toggle.title=mode?'선택 도구 종료':locked?'도구 선택 (전체 고정 켜짐)':'도구 선택';
         toggle.setAttribute('aria-label',mode?names[mode]+' 그리기 종료':locked?'도구 선택, 전체 고정 켜짐':'도구 선택');
-        hint.textContent=single(mode)?'선 위치를 선택하세요':mode==='measure'?(first?'두 번째 봉을 선택하세요 (종가 기준)':'첫 번째 봉을 선택하세요 (종가 기준)'):mode==='cycle'?(first?'두 번째 봉을 선택하세요':'첫 번째 봉을 선택하세요'):mode==='trend'?(first?'끝 봉과 가격을 선택하세요':'시작 봉과 가격을 선택하세요'):mode==='fib'?(first?'끝 가격을 선택하세요':'시작 가격을 선택하세요'):mode==='fibChannel'?(channelSecond?'3. 채널 폭을 정할 세 번째 지점을 선택하세요':first?'2. 추세선의 끝점을 선택하세요':'1. 추세선의 시작점을 선택하세요'):mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
+        hint.textContent=single(mode)?'선 위치를 선택하세요':mode==='measure'?(first?'두 번째 봉의 가격을 선택하세요 (시가·고가·저가·종가)':'첫 번째 봉의 가격을 선택하세요 (시가·고가·저가·종가)'):mode==='cycle'?(first?'두 번째 봉을 선택하세요':'첫 번째 봉을 선택하세요'):mode==='trend'?(first?'끝 봉과 가격을 선택하세요':'시작 봉과 가격을 선택하세요'):mode==='fib'?(first?'끝 가격을 선택하세요':'시작 가격을 선택하세요'):mode==='fibChannel'?(channelSecond?'3. 채널 폭을 정할 세 번째 지점을 선택하세요':first?'2. 추세선의 끝점을 선택하세요':'1. 추세선의 시작점을 선택하세요'):mode==='longEllipse'?(first?'원하는 방향의 끝점을 선택하세요':'시작점에서 원하는 방향으로 드래그 또는 두 점 선택'):(first?'끝 위치를 터치하세요':'드래그하거나 시작점·끝점을 터치하세요');
         if(mode&&!ready)hint.textContent='데이터를 불러온 후 계속 그릴 수 있습니다.';
-        previous='';schedule();
+        syncQuickTools();previous='';schedule();
       }
       function resetDrawingGesture(){
         const pointer=gesture?.id;
@@ -3503,26 +3643,34 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
         for(const field of fields){
           const price=bar[field];if(!Number.isFinite(price))continue;
           const yy=candleSeries.priceToCoordinate(price);
-          if(Number.isFinite(yy)&&Math.abs(yy-y)<best){best=Math.abs(yy-y);result={price,distance:best};}
+          if(Number.isFinite(yy)&&Math.abs(yy-y)<best){best=Math.abs(yy-y);result={price,distance:best,field};}
         }
         return result;
       }
-      function measureAnchorAtIndex(i){
+      // Store which OHLC price was selected, so moving/copying keeps the same price type.
+      // Existing measurements have no priceField because they used the closing price.
+      const measurePriceNames={open:'시가',high:'고가',low:'저가',close:'종가'};
+      function measurePriceField(p){return ['open','high','low','close'].includes(p?.priceField)?p.priceField:'close';}
+      function measureAnchorAtIndex(i,field='close'){
         if(!Number.isInteger(i)||i<0||i>=currentData.length)return null;
-        const bar=currentData[i];
-        if(!Number.isFinite(bar.close)||bar.close<=0)return null;
-        return {time:bar.time,offset:0,price:bar.close,sourceTf:currentTf,epoch:epochOf(bar.time)};
+        const bar=currentData[i],priceField=measurePriceField({priceField:field}),price=bar[priceField];
+        if(!Number.isFinite(price)||price<=0)return null;
+        return {time:bar.time,offset:0,price,priceField,sourceTf:currentTf,epoch:epochOf(bar.time)};
       }
-      function measureAnchor(x){
+      function measureAnchor(x,y){
         const l=ts.coordinateToLogical(x);
-        return Number.isFinite(l)?measureAnchorAtIndex(Math.round(l)):null;
+        if(!Number.isFinite(l)||!Number.isFinite(y))return null;
+        const i=Math.round(l),bar=currentData[i];
+        if(!bar)return null;
+        const hit=closestCandlePrice(bar,y,['close','open','high','low']);
+        return hit?measureAnchorAtIndex(i,hit.field):null;
       }
       function measurement(a,b){
         const change=b.price-a.price,rate=change/a.price*100;
-        return Number.isFinite(rate)&&a.price>0?{change,rate,start:a.price,end:b.price}:null;
+        return Number.isFinite(rate)&&a.price>0?{change,rate,start:a.price,end:b.price,startField:measurePriceField(a),endField:measurePriceField(b)}:null;
       }
       function toolAnchor(x,y,type,o){
-        if(type==='measure')return measureAnchor(x);
+        if(type==='measure')return measureAnchor(x,y);
         const p=anchorAt(x,y);if(!p)return null;
         if(type==='vline'||type==='cycle'||(type==='trend'&&o?.snap!=='none')){
           const q=nearestCandle(x);if(!q)return p;
@@ -3602,7 +3750,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
           const d=distance(a,shape.b);if(d.w<3||d.h<3){hint.textContent='가로·세로 영역이 있도록 끝점을 다시 선택하세요';return;}
         }
         if(shape.type==='cycle')updateCycleTimes(shape);shapes.push(shape);selectedId=id;save();
-        // Stay in the same drawing mode until the toolbar's X (or Escape) is pressed.
+        // Stay in the same drawing mode until explicitly canceled or another tool is selected.
         resetDrawingGesture();updateMode();syncControls();
       }
       function ellipseGeometry(s){
@@ -3718,8 +3866,9 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
           }
           const sign=m.rate>0?'+':'',fmt=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:4});
           const pending=s.id==='preview'&&g.a.x===g.b.x;
-          const title=pending?'시작 종가':sign+m.rate.toFixed(2)+'%';
-          const detail=pending?fmt(m.start):fmt(m.start)+' → '+fmt(m.end);
+          const firstLabel=measurePriceNames[m.startField],lastLabel=measurePriceNames[m.endField];
+          const title=pending?'시작 '+firstLabel:sign+m.rate.toFixed(2)+'%';
+          const detail=pending?fmt(m.start):firstLabel+' '+fmt(m.start)+' → '+lastLabel+' '+fmt(m.end);
           const font=mobileLayout.matches?14:13;
           ctx.font='bold '+font+'px sans-serif';const tw=ctx.measureText(title).width;
           ctx.font=(font-2)+'px sans-serif';const dw=ctx.measureText(detail).width;
@@ -3967,9 +4116,9 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
           if(g.edge==='move'){
             const ai=Math.round(logicalForPoint(g.a)),bi=Math.round(logicalForPoint(g.b)),shift=Math.round(dx/barSpacing());
             if(!shift)return;
-            A=measureAnchorAtIndex(ai+shift);B=measureAnchorAtIndex(bi+shift);
-          }else if(g.edge==='a')A=measureAnchor(a.x+dx);
-          else if(g.edge==='b')B=measureAnchor(b.x+dx);
+            A=measureAnchorAtIndex(ai+shift,measurePriceField(g.a));B=measureAnchorAtIndex(bi+shift,measurePriceField(g.b));
+          }else if(g.edge==='a')A=measureAnchor(a.x+dx,a.y+dy);
+          else if(g.edge==='b')B=measureAnchor(b.x+dx,b.y+dy);
           if(A&&B&&A.time!==B.time&&measurement(A,B)){s.a=A;s.b=B;previous='';schedule();}
           return;
         }
@@ -4071,7 +4220,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
         if(source.type==='measure'){
           const ai=Math.round(logicalForPoint(source.a)),bi=Math.round(logicalForPoint(source.b));
           const shift=Math.max(1,Math.round(24/barSpacing()))*(dx<0?-1:1);
-          const pairs=[shift,-shift,1,-1].map(n=>[measureAnchorAtIndex(ai+n),measureAnchorAtIndex(bi+n)]);
+          const pairs=[shift,-shift,1,-1].map(n=>[measureAnchorAtIndex(ai+n,measurePriceField(source.a)),measureAnchorAtIndex(bi+n,measurePriceField(source.b))]);
           const pair=pairs.find(([a,b])=>a&&b&&a.time!==b.time);
           if(!pair)return;
           [dup.a,dup.b]=pair;
@@ -4103,6 +4252,12 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
       function deleteSelection(){if(!locked&&activeShape()){if(editDrag)finishEdit(false);shapes=shapes.filter(s=>s.id!==selectedId);selectedId='';save();syncControls();}}
       deleteButton.onclick=deleteSelection;
       dismissButton.onclick=()=>pickShape('');
+      // Right-click cancels only the active drawing mode, not completed objects.
+      // Capture contextmenu before the chart library can consume it.
+      chartContainer.addEventListener('contextmenu',e=>{
+        if(!mode||e.pointerType==='touch')return;
+        e.preventDefault();e.stopImmediatePropagation();cancel();
+      },true);
       surface.addEventListener('pointerdown',e=>{
         if(locked||!mode||!key||!currentData.length||gesture||e.button!==0||!e.isPrimary)return;const p=anchor(e);if(!p)return;
         e.preventDefault();e.stopPropagation();surface.setPointerCapture(e.pointerId);
@@ -4213,7 +4368,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     themeSelect.addEventListener('change',()=>applyThemePreference(themeSelect.value,true));
     mobileLayout.addEventListener('change',()=>{if(themeSelect.value==='auto')applyThemePreference('auto');});
     // Chart keys only; no credentials, cookies or unrelated localStorage.
-    const exactBackupKeys=new Set([pcPaneLimitKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
+    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,quickDrawRailKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
     const backupDynamicKey=/^stock_(?:position_v1|draw_shapes_shared_v2|draw_sharing_v3):[A-Z0-9.-]{1,10}$|^stock_draw_shapes_(?:v1|optional_v3):[A-Z0-9.-]{1,10}:(?:5m|15m|60m|4h|1d|1w|1M|1y)$/;
     const isBackupKey=key=>exactBackupKeys.has(key)||backupDynamicKey.test(key);
     function readChartSettings(){
@@ -4224,7 +4379,8 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
     function validateBackupValue(key,value){
       if(typeof value!=='string'||value.length>4000000)return false;
       if(key===autoRefreshKey){try{const v=JSON.parse(value);return !!v&&typeof v.enabled==='boolean'&&[30,60,180,300].includes(v.interval);}catch{return false;}}
-      if(key===pcPaneLimitKey)return /^[1-4]$/.test(value);
+      if(key===pcPaneLimitKey||key===mobilePaneLimitKey)return /^[1-4]$/.test(value);
+      if(key===quickDrawRailKey)return value==='true'||value==='false';
       if(key==='stock_chart_theme_v1')return ['auto','light','dark','black'].includes(value);
       if(/^stock_(?:vp|cp)/.test(key))return /^[A-Za-z0-9#.+-]{1,64}$/.test(value);
       let parsed;try{parsed=JSON.parse(value);}catch{return false;}
