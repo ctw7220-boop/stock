@@ -1092,6 +1092,38 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
  .mobile-chart :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-foot,.dialog-foot,.mobile-modal-foot)>button{min-height:52px}
 }
 
+
+/* Mobile toolbar: give the three utility buttons more finger space. */
+.mobile-chart .toolbar{
+ grid-template-columns:minmax(0,1.6fr) minmax(0,.74fr) minmax(0,.64fr) minmax(0,.64fr) minmax(0,.64fr) clamp(105px,32vw,195px);
+}
+.mobile-chart #toolbarSettingsGroup{gap:3px;min-width:0}
+.mobile-chart #toolbarSettingsGroup>button{flex:1 1 0;min-width:0;width:0;padding:0;font-size:27px}
+.mobile-chart #intradayDisplay{overflow-wrap:anywhere;white-space:normal;line-height:1.05;max-width:100%;min-width:0}
+.mobile-chart #calendarDisplay,.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:clamp(15px,4.5vw,20px)}
+@media(max-width:359px){
+ .mobile-chart .toolbar{grid-template-columns:minmax(0,1.5fr) minmax(0,.72fr) minmax(0,.62fr) minmax(0,.62fr) minmax(0,.62fr) clamp(99px,32vw,115px)}
+ .mobile-chart #toolbarSettingsGroup{gap:2px}
+ .mobile-chart #toolbarSettingsGroup>button{font-size:24px}
+ .mobile-chart #intradayDisplay,.mobile-chart #calendarDisplay,.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:14px}
+}
+/* Touch resize layer sits outside the drawing/price interaction surface. */
+#mobilePaneResizeLayer{display:none;position:absolute;inset:0;pointer-events:none;z-index:34;overflow:hidden}
+.mobile-chart #mobilePaneResizeLayer{display:block}
+.mobile-chart #mobilePaneResizeLayer[hidden]{display:none!important}
+.mobile-pane-resize{
+ position:absolute;left:0;height:28px;transform:translateY(-50%);padding:0;border:0;background:transparent;
+ pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;outline-offset:-2px;
+}
+.mobile-pane-resize::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--axis-border);opacity:.9}
+.mobile-pane-resize::after{
+ content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+ width:42px;height:12px;border:1px solid var(--border);border-radius:8px;
+ background:linear-gradient(var(--text),var(--text)) center calc(50% - 2px)/22px 1px no-repeat,
+            linear-gradient(var(--text),var(--text)) center calc(50% + 2px)/22px 1px no-repeat,var(--panel);
+}
+.mobile-pane-resize.is-resizing::before{height:2px;background:#2962ff;opacity:1}
+.mobile-pane-resize.is-resizing::after{background:#2962ff;border-color:#2962ff}
 </style>
 </head>
 <body>
@@ -2508,7 +2540,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     window.addEventListener('pointerup',releasePlotPointer,true);window.addEventListener('pointercancel',releasePlotPointer,true);
     window.addEventListener('blur',()=>activePlotPointers.clear());
     function refreshBlocked(){
-      return loadingChart||activePlotPointers.size>0||drawingTools.isBusy()||positionDrag||positionPickField||positionQuickState||vpPhase||gesture||adjust>=0||document.querySelector('dialog[open]');
+      return loadingChart||mobilePaneDrag!==null||activePlotPointers.size>0||drawingTools.isBusy()||positionDrag||positionPickField||positionQuickState||vpPhase||gesture||adjust>=0||document.querySelector('dialog[open]');
     }
     function fitInitialChartRange(data){
       const scale=chart.timeScale(), count=100;
@@ -3214,7 +3246,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
         const v=binary?(el.checked?1:0):type==='color'?el.value:Number(el.value);
         if(!binary&&type!=='color'&&(!el.value||!Number.isFinite(v)||!el.checkValidity())){el.value=get();return;}
         if(!binding&&selected==='rsi'&&((key==='high'&&v<=cfg(selected).low)||(key==='low'&&v>=cfg(selected).high))){el.value=get();return;}
-        if(binding){binding.target[key]=v;binding.commit();}else{custom[selected]={...cfg(selected),[key]:v};save();}
+        if(binding){binding.target[key]=v;binding.commit();}else{if(key==='height'&&lowerKeys.includes(selected))resetMobilePaneRatios(selected);custom[selected]={...cfg(selected),[key]:v};save();}
       });row.append(l,type==='range'?wrapSlider(el,label.includes('불투명도')?'%':''):el);body.append(row);
     }
     function renderAverageSettings(kind){
@@ -3316,7 +3348,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     dialog.addEventListener('close',()=>{cpRows.forEach(r=>parking.append(r));restoreColor();vpRows.forEach(r=>parking.append(r));});
     dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
     document.getElementById('settingClose').onclick=document.getElementById('settingApply').onclick=()=>dialog.close();
-    document.getElementById('settingReset').onclick=()=>{if(selected==='bb'){const i=bbPresets.findIndex(x=>x.id===bbEditId);if(i>=0)bbPresets[i]={...defaultBBPreset(bbEditId,i),enabled:bbPresets[i].enabled};persistBBPresets();refreshLabels();applyIndicators();vpSchedule();renderSettings();return;}if(avgKinds.includes(selected)){avgGroups[selected]=defaultAverageLines(selected);persistAverageGroups();applyIndicators();vpSchedule();restoreColor();renderSettings();return;}if(selected==='cp'||selected==='vp'){for(const [id,v] of Object.entries(selected==='cp'?cpDefaults:vpDefaults)){const el=vpGet(id);if(el.type==='checkbox')el.checked=v;else el.value=v;el.dispatchEvent(new Event('input'));}}else{delete custom[selected];const color=Array.from(indColorInputs).find(x=>x.dataset.ind===selected);if(color){color.value=defaultColors[selected];color.dispatchEvent(new Event('input'));}save();}restoreColor();renderSettings();};
+    document.getElementById('settingReset').onclick=()=>{if(selected==='bb'){const i=bbPresets.findIndex(x=>x.id===bbEditId);if(i>=0)bbPresets[i]={...defaultBBPreset(bbEditId,i),enabled:bbPresets[i].enabled};persistBBPresets();refreshLabels();applyIndicators();vpSchedule();renderSettings();return;}if(avgKinds.includes(selected)){avgGroups[selected]=defaultAverageLines(selected);persistAverageGroups();applyIndicators();vpSchedule();restoreColor();renderSettings();return;}if(selected==='cp'||selected==='vp'){for(const [id,v] of Object.entries(selected==='cp'?cpDefaults:vpDefaults)){const el=vpGet(id);if(el.type==='checkbox')el.checked=v;else el.value=v;el.dispatchEvent(new Event('input'));}}else{if(lowerKeys.includes(selected))resetMobilePaneRatios(selected);delete custom[selected];const color=Array.from(indColorInputs).find(x=>x.dataset.ind===selected);if(color){color.value=defaultColors[selected];color.dispatchEvent(new Event('input'));}save();}restoreColor();renderSettings();};
     indCheckboxes.forEach(cb=>cb.addEventListener('change',applyStyles));applyStyles();
     const osc={};
     const indicatorStrip=document.getElementById('activeIndicatorStrip');let dismissFrame=0;
@@ -3431,7 +3463,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
         // Only recreate lower series when the visible page changes; do not touch the main chart.
         if(volumeSeries){chart.removeSeries(volumeSeries);volumeSeries=null;}
         for(const k of lowerKeys){if(osc[k]){for(const ser of [osc[k].main,osc[k].sig,osc[k].hist])chart.removeSeries(ser);delete osc[k];}}
-        lowerSignature=signature;
+        lowerSignature=signature;mobilePaneLayoutStamp='';
       }
       return state.visible;
     }
@@ -3453,7 +3485,165 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
       const extra=available-minimum*desired.length,weights=desired.map(n=>Math.max(0,n-minimum)),sum=weights.reduce((a,b)=>a+b,0),ratio=sum?Math.min(1,extra/sum):0;
       return weights.map(n=>minimum+Math.floor(n*ratio));
     }
-    function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const heights=mobilePaneHeights(chartContainer.clientHeight,keys.map(k=>Math.max(55,Number(cfg(k).height)||110)));for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(heights[i]);}vpSchedule();scheduleIndicatorDismiss();});}
+    // Mobile uses its own large touch targets. Native desktop separators remain unchanged.
+    const mobilePaneRatioKey='stock_mobile_pane_ratios_v1';
+    function validMobilePaneRatios(obj){
+      if(!obj||typeof obj!=='object'||Array.isArray(obj))return false;
+      return Object.entries(obj).every(([key,weights])=>{
+        const keys=key.split(',');
+        return keys.length>=1&&keys.length<=4&&new Set(keys).size===keys.length&&keys.every(k=>lowerKeys.includes(k))&&
+          Array.isArray(weights)&&weights.length===keys.length+1&&weights.every(n=>typeof n==='number'&&Number.isFinite(n)&&n>0&&n<=1)&&Math.abs(weights.reduce((a,b)=>a+b,0)-1)<.02;
+      });
+    }
+    let mobilePaneRatios={};
+    try{const saved=JSON.parse(localStorage.getItem(mobilePaneRatioKey)||'{}');if(validMobilePaneRatios(saved))mobilePaneRatios=saved;}catch{}
+    const mobilePaneLayer=document.createElement('div');mobilePaneLayer.id='mobilePaneResizeLayer';mobilePaneLayer.hidden=true;chartWrap.append(mobilePaneLayer);
+    let mobilePaneDrag=null,mobilePaneLayoutStamp='',mobilePaneHandleFrame=0,mobilePaneDragFrame=0;
+    function paneTotal(panes){return panes.reduce((sum,p)=>sum+Math.max(0,Number(p.getHeight())||0),0);}
+    function paneMinimums(total,count){
+      const desired=[90,...Array(count-1).fill(48)],sum=desired.reduce((a,b)=>a+b,0);
+      return desired.map(n=>Math.max(30,Math.floor(n*Math.min(1,total/Math.max(1,sum)))));
+    }
+    // Convert saved ratios into a feasible layout, retaining a usable plot on short displays.
+    function paneTargetsFromRatios(total,weights){
+      const mins=paneMinimums(total,weights.length);
+      if(total<mins.reduce((a,b)=>a+b,0))return null;
+      const sum=weights.reduce((a,b)=>a+b,0);let heights=weights.map(n=>total*n/sum);
+      for(let pass=0;pass<weights.length;pass++){
+        const deficit=heights.reduce((n,h,i)=>n+Math.max(0,mins[i]-h),0);
+        if(deficit<.01)break;
+        const excess=heights.reduce((n,h,i)=>n+Math.max(0,h-mins[i]),0);
+        heights=heights.map((h,i)=>h<mins[i]?mins[i]:h-deficit*(h-mins[i])/Math.max(1,excess));
+      }
+      heights=heights.map(Math.round);heights[0]+=Math.round(total)-heights.reduce((a,b)=>a+b,0);
+      return heights;
+    }
+    function paneTargetsForDrag(initial,index,delta){
+      const total=initial.reduce((a,b)=>a+b,0),mins=paneMinimums(total,initial.length);
+      const a=initial[index-1],b=initial[index],pair=a+b;
+      // If the viewport is exceptionally short, do not collapse either adjacent pane.
+      const minA=Math.min(a,mins[index-1]),minB=Math.min(b,mins[index]);
+      const next=Math.max(minA,Math.min(pair-minB,a+delta));
+      const out=initial.slice();out[index-1]=Math.round(next);out[index]=pair-out[index-1];return out;
+    }
+    function applyMobilePaneTargets(panes,heights){
+      // setHeight is public pane API. Iterate lower panes to compensate for adjacent redistribution.
+      // The main pane receives the remaining height; the time axis is never resized.
+      for(let pass=0;pass<3;pass++){
+        for(let i=1;i<panes.length;i++)if(Math.abs(panes[i].getHeight()-heights[i])>2)panes[i].setHeight(heights[i]);
+      }
+    }
+    function refreshPaneDependents(){
+      vpSchedule();scheduleIndicatorDismiss();schedulePositionRail();scheduleDivergenceDraw();layoutQuickDrawRail();
+      if(typeof drawingTools!=='undefined')drawingTools.schedule();
+    }
+    function scheduleMobilePaneHandles(){
+      if(mobilePaneHandleFrame)return;
+      mobilePaneHandleFrame=requestAnimationFrame(()=>{mobilePaneHandleFrame=0;syncMobilePaneHandles();});
+    }
+    function syncMobilePaneHandles(){
+      const panes=chart.panes(),enabled=mobileLayout.matches&&panes.length>1;
+      mobilePaneLayer.hidden=!enabled;
+      if(!enabled){if(!mobilePaneDrag)mobilePaneLayer.replaceChildren();return;}
+      if(mobilePaneDrag&&mobilePaneDrag.signature!==lowerSignature)return;
+      if(mobilePaneLayer.childElementCount!==panes.length-1&&!mobilePaneDrag){
+        mobilePaneLayer.replaceChildren();
+        for(let i=1;i<panes.length;i++){
+          const h=document.createElement('button');h.type='button';h.className='mobile-pane-resize';h.dataset.paneIndex=String(i);
+          h.setAttribute('aria-label','차트와 하단 지표 높이 조절 '+i);h.title='위아래로 드래그하여 높이 조절';
+          h.addEventListener('pointerdown',beginMobilePaneDrag);h.addEventListener('pointermove',moveMobilePaneDrag);
+          h.addEventListener('pointerup',endMobilePaneDrag);h.addEventListener('pointercancel',endMobilePaneDrag);
+          h.addEventListener('lostpointercapture',endMobilePaneDrag);
+          h.addEventListener('keydown',e=>{
+            if(!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();
+            const ps=chart.panes(),idx=Number(h.dataset.paneIndex),initial=ps.map(p=>p.getHeight());
+            if(idx>=initial.length)return;
+            const next=paneTargetsForDrag(initial,idx,e.key==='ArrowUp'?-16:16);
+            applyMobilePaneTargets(ps,next);rememberMobilePaneRatios(lowerSignature,next);refreshPaneDependents();scheduleMobilePaneHandles();
+          });
+          mobilePaneLayer.append(h);
+        }
+      }
+      const base=chartWrap.getBoundingClientRect(),width=Math.max(0,Math.min(chartContainer.clientWidth,chart.timeScale().width()));
+      const total=paneTotal(panes),axis=chart.timeScale().height?.()||0,separator=Math.max(0,Math.min(6,(chartContainer.clientHeight-axis-total)/(panes.length-1)));
+      let y=0;
+      for(let i=1;i<panes.length;i++){
+        y+=panes[i-1].getHeight()+separator;
+        const el=panes[i].getHTMLElement?.(),r=el?.getBoundingClientRect?.(),h=mobilePaneLayer.children[i-1];
+        if(!h)continue;
+        const precise=r&&r.height>0&&r.top>=base.top&&r.top<base.bottom?r.top-base.top:y;
+        h.style.top=precise+'px';h.style.width=width+'px';
+      }
+    }
+    function resetMobilePaneRatios(indicator){
+      for(const signature of Object.keys(mobilePaneRatios))if(signature.split(',').includes(indicator))delete mobilePaneRatios[signature];
+      mobilePaneLayoutStamp='';
+      try{localStorage.setItem(mobilePaneRatioKey,JSON.stringify(mobilePaneRatios));}catch{}
+    }
+    function rememberMobilePaneRatios(signature,heights){
+      const sum=heights.reduce((a,b)=>a+b,0);if(!signature||!sum||heights.some(h=>h<=0))return;
+      const weights=heights.map(h=>h/sum);
+      if(!validMobilePaneRatios({[signature]:weights}))return;
+      mobilePaneRatios[signature]=weights;
+      try{localStorage.setItem(mobilePaneRatioKey,JSON.stringify(mobilePaneRatios));}catch{}
+    }
+    function beginMobilePaneDrag(e){
+      if(!mobileLayout.matches||mobilePaneDrag||e.button!==0||!e.isPrimary)return;
+      const panes=chart.panes(),index=Number(e.currentTarget.dataset.paneIndex),initial=panes.map(p=>p.getHeight());
+      if(index<1||index>=initial.length||initial.some(h=>h<=0))return;
+      e.preventDefault();e.stopPropagation();
+      mobilePaneDrag={id:e.pointerId,handle:e.currentTarget,index,initial,startY:e.clientY,signature:lowerSignature,last:initial,changed:false};
+      e.currentTarget.classList.add('is-resizing');e.currentTarget.setPointerCapture(e.pointerId);
+      hideTooltip();
+    }
+    function moveMobilePaneDrag(e){
+      const d=mobilePaneDrag;if(!d||e.pointerId!==d.id)return;e.preventDefault();e.stopPropagation();
+      if(d.signature!==lowerSignature)return;
+      d.last=paneTargetsForDrag(d.initial,d.index,e.clientY-d.startY);d.changed=d.last.some((h,i)=>h!==d.initial[i]);
+      if(mobilePaneDragFrame)return;
+      mobilePaneDragFrame=requestAnimationFrame(()=>{mobilePaneDragFrame=0;const g=mobilePaneDrag;if(!g||g.signature!==lowerSignature||!mobileLayout.matches)return;
+        applyMobilePaneTargets(chart.panes(),g.last);refreshPaneDependents();syncMobilePaneHandles();scheduleMobilePaneHandles();
+      });
+    }
+    function endMobilePaneDrag(e){
+      const d=mobilePaneDrag;if(!d||e.pointerId!==d.id)return;
+      if(e.cancelable)e.preventDefault();e.stopPropagation();mobilePaneDrag=null;
+      if(mobilePaneDragFrame){cancelAnimationFrame(mobilePaneDragFrame);mobilePaneDragFrame=0;}
+      d.handle.classList.remove('is-resizing');
+      if(d.handle.hasPointerCapture(d.id))d.handle.releasePointerCapture(d.id);
+      if(d.changed&&d.signature===lowerSignature&&mobileLayout.matches&&chart.panes().length===d.last.length){
+        applyMobilePaneTargets(chart.panes(),d.last);rememberMobilePaneRatios(d.signature,d.last);
+        mobilePaneLayoutStamp='';refreshPaneDependents();
+      }
+      schedulePaneLayout();
+    }
+    function schedulePaneLayout(){
+      if(paneFrame)return;
+      paneFrame=requestAnimationFrame(()=>{
+        paneFrame=0;if(!mobileLayout.matches){syncMobilePaneHandles();return;}
+        if(mobilePaneDrag)return;
+        const panes=chart.panes(),keys=lowerKeys.filter(k=>k==='vol'?volumeSeries:osc[k]);
+        const weights=mobilePaneRatios[lowerSignature],desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));
+        const stamp=[lowerSignature,chartContainer.clientWidth,chartContainer.clientHeight,weights?.join(',')||desired.join(',')].join('|');
+        if(stamp!==mobilePaneLayoutStamp&&panes.length===keys.length+1){
+          mobilePaneLayoutStamp=stamp;
+          if(weights&&weights.length===panes.length){
+            const axis=chart.timeScale().height?.()||28;
+            const total=Math.max(0,chartContainer.clientHeight-axis-keys.length);
+            const target=paneTargetsFromRatios(total,weights);
+            if(target)applyMobilePaneTargets(panes,target);
+          }else{
+            const heights=mobilePaneHeights(chartContainer.clientHeight,desired);
+            for(let i=0;i<keys.length;i++){
+              const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));
+              if(pane?.setHeight)pane.setHeight(heights[i]);
+            }
+          }
+        }
+        refreshPaneDependents();syncMobilePaneHandles();scheduleMobilePaneHandles();
+      });
+    }
+
 
     function smooth(data,n,ema){n=Math.max(1,Math.floor(n));let sum=0,last;const out=[];for(let i=0;i<data.length;i++){sum+=data[i].value;if(i>=n)sum-=data[i-n].value;if(i<n-1)continue;last=ema&&last!==undefined?last+(data[i].value-last)*2/(n+1):sum/n;out.push({time:data[i].time,value:last});}return out;}
     function updateOscillators(visibleLower){divergenceSignals.clear();divergenceSources.clear();for(const k of ['rsi','macd','mao']){if(!visibleLower.includes(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];const shown=visibleLower.includes(k);if(!shown&&!divergenceEnabled(c))continue;if(shown&&!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig),hist=k==='mao'?d.map(x=>({time:x.time,value:x.value,color:x.value>=0?c.histUp:c.histDown})):d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown}));const source=chooseDivergenceSource(c,d,sig,hist);divergenceSources.set(k,source.key);if(divergenceEnabled(c))divergenceSignals.set(k,detectDivergences(currentData,source.data,c));if(!shown)continue;o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(hist);for(const l of o.lines)(o.lineOwner||o.main).removePriceLine(l);o.lines=[];o.lineOwner=c.mainOn?o.main:c.histOn?o.hist:c.signalOn?o.sig:o.main;const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.lineOwner.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();scheduleDivergenceDraw();}
@@ -3655,7 +3845,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     }
     function scheduleMobileViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(syncMobileViewport);}
     touchOptions();syncMobileViewport();
-    mobileLayout.addEventListener('change',()=>{syncMobileViewport();touchOptions();layoutGutter();const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);if(mobileLayout.matches)window.scrollTo(0,0);});
+    mobileLayout.addEventListener('change',()=>{syncMobileViewport();touchOptions();mobilePaneLayoutStamp='';schedulePaneLayout();layoutGutter();const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);if(mobileLayout.matches)window.scrollTo(0,0);});
     window.addEventListener('resize',scheduleMobileViewport,{passive:true});
     matchMedia('(max-height: 499px)').addEventListener('change',()=>{if(mobileLayout.matches){const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);}});
     window.visualViewport?.addEventListener('resize',scheduleMobileViewport,{passive:true});
@@ -4744,7 +4934,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     themeSelect.addEventListener('change',()=>applyThemePreference(themeSelect.value,true));
     mobileLayout.addEventListener('change',()=>{if(themeSelect.value==='auto')applyThemePreference('auto');});
     // Chart keys only; no credentials, cookies or unrelated localStorage.
-    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
+    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,mobilePaneRatioKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
     const backupDynamicKey=/^stock_(?:position_v1|draw_shapes_shared_v2|draw_sharing_v3):[A-Z0-9.-]{1,10}$|^stock_draw_shapes_(?:v1|optional_v3):[A-Z0-9.-]{1,10}:(?:5m|15m|60m|4h|1d|1w|1M|1y)$/;
     const isBackupKey=key=>exactBackupKeys.has(key)||backupDynamicKey.test(key);
     function readChartSettings(){
@@ -4756,6 +4946,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
       if(typeof value!=='string'||value.length>4000000)return false;
       if(key===autoRefreshKey){try{const v=JSON.parse(value);return !!v&&typeof v.enabled==='boolean'&&[30,60,180,300].includes(v.interval);}catch{return false;}}
       if(key===pcPaneLimitKey||key===mobilePaneLimitKey)return /^[1-4]$/.test(value);
+      if(key===mobilePaneRatioKey){try{return validMobilePaneRatios(JSON.parse(value));}catch{return false;}}
       if(key===quickDrawRailKey||key===positionPanelVisibleKey)return value==='true'||value==='false';
       if(key==='stock_chart_theme_v1')return ['auto','light','dark','black'].includes(value);
       if(/^stock_(?:vp|cp)/.test(key))return /^[A-Za-z0-9#.+-]{1,64}$/.test(value);
