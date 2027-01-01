@@ -836,6 +836,7 @@ html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{d
  .mobile-chart #mainSettingsButton,.mobile-chart #quickDrawToggle{font-size:21px}
 }
 html:not(.mobile-chart) #positionPanel{z-index:35;background:var(--panel);pointer-events:auto;overflow:auto;overscroll-behavior:contain}
+.mobile-chart #positionPanel{pointer-events:auto;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
 
 /* Full-height mobile modal shell. Only the middle content scrolls.
@@ -1660,14 +1661,15 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
         leftPriceScale:{borderColor:border},rightPriceScale:{borderColor:border},timeScale:{borderColor:border},
         crosshair:{vertLine:{color:cross,labelBackgroundColor:label},horzLine:{color:cross,labelBackgroundColor:label}}};
     }
-    // Horizontal wheel/pinch zoom remains active; the price axis is always automatic.
-    const chartScaleControls={mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:false},axisDoubleClickReset:{time:true,price:false}};
+    // Mobile: drag the right price scale vertically; pinch the plot horizontally.
+    // Desktop retains its original automatic price-scale controls.
+    const chartScaleControls=mobile=>({mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:mobile},axisDoubleClickReset:{time:true,price:mobile}});
     const initialTheme=chartThemeOptions();
     const chart = LightweightCharts.createChart(chartContainer, {
       width: chartContainer.clientWidth,
       height: chartContainer.clientHeight,
       ...initialTheme,
-      handleScale:chartScaleControls,
+      handleScale:chartScaleControls(root.classList.contains('mobile-chart')),
       rightPriceScale:{...initialTheme.rightPriceScale,autoScale:true},
       crosshair: {
         ...initialTheme.crosshair,
@@ -2128,7 +2130,6 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       if(!saved)quickMessage('브라우저 저장소에 저장하지 못했습니다.');
     }
     function schedulePositionRail(){if(!positionRailFrame)positionRailFrame=requestAnimationFrame(updatePositionRail);}
-    let positionRailReserve=0;
     function packPositionLabels(items,height,maxColumns,gap=3){
       const columns=[];let overflow=0;
       for(const item of items){
@@ -2154,27 +2155,13 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
         leader.style.top=Math.min(center,y)+'px';leader.style.height=Math.abs(center-y)+'px';
       }
     }
-    function lastVisibleCandleAnchor(data,scale,series,right){
-      const range=scale.getVisibleLogicalRange();
-      if(!range||!data.length||right<8)return null;
-      const logical=scale.coordinateToLogical(right-1);
-      const end=Math.min(data.length-1,Math.floor(range.to),Number.isFinite(logical)?Math.floor(logical):Infinity);
-      const start=Math.max(0,Math.ceil(range.from));
-      for(let i=end;i>=start;i--){
-        const candle=data[i],x=scale.timeToCoordinate(candle.time);
-        if(!Number.isFinite(x)||x>=right)continue;
-        if(x<0)break;
-        const y=series.priceToCoordinate(candle.high);
-        if(Number.isFinite(y))return {x,y};
-      }
-      return null;
-    }
-    function aboveCandleBox(anchor,right,height,boxWidth,boxHeight){
-      const x=Math.max(4,Math.min(right-boxWidth-4,(anchor?anchor.x:right)-boxWidth/2));
-      // Keep the card in the upper part of the price pane with more clearance above candles.
-      const clearance=52,upperLimit=Math.max(4,Math.round(height*.15));
-      const y=Math.max(4,Math.min(height-boxHeight-4,upperLimit,anchor?anchor.y-boxHeight-clearance:4));
-      return {x,y};
+    // Quote/position card is anchored to the plot's top-right corner,
+    // not a candle or a price coordinate. Keep the price axis and tool rail clear.
+    function fixedPositionPanelLayout(plotRight,axis,railInset,height,mobile,compact){
+      const preferred=mobile?(compact?178:200):220;
+      return {left:'auto',right:(axis+railInset+5)+'px',top:'5px',
+        maxWidth:Math.max(1,Math.min(preferred,plotRight-10))+'px',
+        maxHeight:Math.max(1,height-10)+'px'};
     }
     function updatePositionRail(){
       positionRailFrame=0;
@@ -2203,28 +2190,14 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
         placePositionLabel(el.v,center,right,el.y);placed.add(el.v);
       }
       for(const el of visible){const hidden=!placed.has(el.v);el.v.handle.hidden=hidden;if(el.v.remove)el.v.remove.hidden=hidden;}
-      let reserve=railInset+packed.columns.length*stride;
       if(drag&&positionLines.includes(drag.v)){
         const v=drag.v,half=Math.min(h/2,Math.max(14,v.handle.offsetHeight/2));
         const center=Math.max(half,Math.min(h-half,drag.labelY+drag.dy));
         const right=Math.max(railInset+4,Math.min(drag.labelRight,Math.max(railInset+4,w-width-4)));
         placePositionLabel(v,center,right,candleSeries.priceToCoordinate(v.def.price));
-        reserve=Math.max(reserve,right+width+3);
       }
-      positionRailReserve=reserve;
-      if(!positionPanel.hidden&&mobileLayout.matches){
-        const panelReserve=Math.max(railInset,Math.min(reserve,Math.max(0,w-170)));
-        positionPanel.style.left='';positionPanel.style.top='';positionPanel.style.maxHeight='';
-        positionPanel.style.right=(axis+panelReserve+5)+'px';
-        positionPanel.style.maxWidth=Math.max(68,Math.min(isCompactKakao()?178:200,w-panelReserve-10))+'px';
-      }else if(!positionPanel.hidden){
-        const right=Math.max(8,plotRight);
-        positionPanel.style.right='auto';
-        positionPanel.style.maxWidth=Math.max(68,Math.min(220,right-8))+'px';
-        positionPanel.style.maxHeight=Math.max(40,h-8)+'px';
-        const anchor=lastVisibleCandleAnchor(currentData,chart.timeScale(),candleSeries,right);
-        const box=aboveCandleBox(anchor,right,h,positionPanel.offsetWidth,positionPanel.offsetHeight);
-        positionPanel.style.left=box.x+'px';positionPanel.style.top=box.y+'px';
+      if(!positionPanel.hidden){
+        Object.assign(positionPanel.style,fixedPositionPanelLayout(plotRight,axis,railInset,h,mobileLayout.matches,isCompactKakao()));
       }
       const more=posEl('positionRailOverflow');more.hidden=!packed.overflow;
       more.textContent='가격선 '+packed.overflow+'개 더 보기';
@@ -2329,30 +2302,27 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     function layoutPositionQuickEditor(){
       if(!positionQuickState||positionQuickEditor.hidden)return;
       const w=chart.timeScale().width(),h=chart.panes()[0]?.getHeight()||0;
-      if(w<10||h<10)return;
-      positionQuickEditor.style.maxWidth=Math.max(60,w-8)+'px';
+      const right=Math.max(0,w-quickDrawInset());
+      if(right<10||h<10)return;
       const vv=window.visualViewport,rect=chartContainer.getBoundingClientRect();
       const visibleBottom=mobileLayout.matches&&vv&&Math.abs(vv.scale-1)<.02?vv.offsetTop+vv.height:rect.bottom;
-      const availableHeight=Math.max(0,Math.min(chartContainer.clientHeight,visibleBottom-rect.top));
-      positionQuickEditor.style.maxHeight=Math.max(40,availableHeight-8)+'px';
-      const width=positionQuickEditor.offsetWidth,height=positionQuickEditor.offsetHeight;
-      const price=Number(posEl('quickEditorPrice').value)||positionQuickState.price;
-      const y=candleSeries.priceToCoordinate(price);
-      if(mobileLayout.matches){
-        const reserve=positionRailReserve;
-        positionQuickEditor.style.left=Math.max(4,w-reserve-width-6)+'px';
-        positionQuickEditor.style.top=Math.max(4,Math.min(availableHeight-height-4,Number.isFinite(y)?y-height/2:12))+'px';
-      }else{
-        const right=Math.max(8,w-quickDrawInset()),limitH=Math.min(h,availableHeight);
-        positionQuickEditor.style.maxWidth=Math.max(60,right-8)+'px';
-        positionQuickEditor.style.maxHeight=Math.max(40,limitH-8)+'px';
-        const anchor=lastVisibleCandleAnchor(currentData,chart.timeScale(),candleSeries,right);
-        const box=aboveCandleBox(anchor,right,limitH,positionQuickEditor.offsetWidth,positionQuickEditor.offsetHeight);
-        // Prefer alongside the quote card where room exists; otherwise keep the editor on top.
-        const panelLeft=parseFloat(positionPanel.style.left);
-        if(!positionPanel.hidden&&Number.isFinite(panelLeft)&&panelLeft-positionQuickEditor.offsetWidth-8>=4)box.x=panelLeft-positionQuickEditor.offsetWidth-8;
-        positionQuickEditor.style.left=box.x+'px';positionQuickEditor.style.top=box.y+'px';
+      const limitH=Math.min(h,Math.max(0,Math.min(chartContainer.clientHeight,visibleBottom-rect.top)));
+      positionQuickEditor.style.maxWidth=Math.max(1,right-10)+'px';
+      positionQuickEditor.style.maxHeight=Math.max(1,limitH-10)+'px';
+      let x=Math.max(5,right-positionQuickEditor.offsetWidth-5),y=5;
+      // Prefer the space immediately to the left of the fixed card; on a
+      // narrow screen use the space below it, or overlay if the pane is short.
+      if(!positionPanel.hidden){
+        const panelLeft=positionPanel.offsetLeft;
+        const beside=panelLeft-positionQuickEditor.offsetWidth-6;
+        const below=positionPanel.offsetTop+positionPanel.offsetHeight+6;
+        if(beside>=5)x=beside;
+        else if(limitH-below-5>=Math.min(160,positionQuickEditor.offsetHeight)){
+          y=below;
+          positionQuickEditor.style.maxHeight=Math.max(1,limitH-y-5)+'px';
+        }
       }
+      positionQuickEditor.style.left=x+'px';positionQuickEditor.style.top=y+'px';
     }
     function openPositionQuickEditor(kind,id,price){
       closePositionQuickEditor();
@@ -2750,6 +2720,8 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       if (!symbol) return;
       clearTimeout(refreshTimer);refreshPendingManual=false;refreshController?.abort();refreshController=null;refreshNow.disabled=false;
       loadingChart=true;loadedChartKey='';lastAppliedAt=0;setRefreshStatus('불러오는 중');
+      // A new symbol or interval starts with an appropriate automatic price range.
+      if(mobileLayout.matches)candleSeries.priceScale().applyOptions({autoScale:true});
       closePositionQuickEditor();cancelPositionDrag(false);cancelPositionPick(false);persistLastChart(symbol,tf);setPositionSymbol(symbol,tf);
       candleSeries.applyOptions({priceFormat:{type:'price',precision:2,minMove:0.01}});
       drawingTools.clearContext();clearDivergenceSignals();
@@ -4022,7 +3994,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     setInterval(()=>{if(divergenceSignals.size&&!document.hidden)scheduleDivergenceDraw();},200);
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
-    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{fontSize:chartAxisFontSize(),panes:{enableResize:!mobileLayout.matches}}});
+    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls(mobileLayout.matches),layout:{fontSize:chartAxisFontSize(),panes:{enableResize:!mobileLayout.matches}}});
     const compactToggle=document.getElementById('positionCompactToggle');
     positionPanel.dataset.mobileExpanded='false';
     compactToggle.onclick=e=>{e.stopPropagation();const on=positionPanel.dataset.mobileExpanded!=='true';positionPanel.dataset.mobileExpanded=String(on);compactToggle.setAttribute('aria-expanded',String(on));compactToggle.textContent=on?'▴':'▾';compactToggle.title=on?'가격선 메뉴 접기':'가격선 메뉴 펼치기';compactToggle.setAttribute('aria-label',on?'현재가 및 가격선 메뉴 접기':'현재가 및 가격선 메뉴 펼치기');schedulePositionRail();};
@@ -4050,7 +4022,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     }
     function scheduleMobileViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(syncMobileViewport);}
     touchOptions();syncMobileViewport();
-    mobileLayout.addEventListener('change',()=>{syncMobileViewport();touchOptions();mobilePaneLayoutStamp='';schedulePaneLayout();layoutGutter();const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);if(mobileLayout.matches)window.scrollTo(0,0);});
+    mobileLayout.addEventListener('change',()=>{syncMobileViewport();touchOptions();if(!mobileLayout.matches)candleSeries.priceScale().applyOptions({autoScale:true});mobilePaneLayoutStamp='';schedulePaneLayout();layoutGutter();const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);if(mobileLayout.matches)window.scrollTo(0,0);});
     window.addEventListener('resize',scheduleMobileViewport,{passive:true});
     matchMedia('(max-height: 499px)').addEventListener('change',()=>{if(mobileLayout.matches){const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);}});
     window.visualViewport?.addEventListener('resize',scheduleMobileViewport,{passive:true});
@@ -4061,7 +4033,7 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
     // Allow genuine inner scroll regions and sliders only. A chart gesture must
     // never bubble into document scrolling; events still reach the chart itself.
     function mobileNativeGesture(target){
-      return !!target?.closest?.('#activeIndicatorStrip,#quickDrawRail,#drawMenu,#indPickerList,#symbolPickerList,#settingBody,.stock-modal-scroll,.stock-settings-scroll,#chartMessageBody,#positionQuickEditor,input[type=range],select');
+      return !!target?.closest?.('#activeIndicatorStrip,#quickDrawRail,#drawMenu,#indPickerList,#symbolPickerList,#settingBody,.stock-modal-scroll,.stock-settings-scroll,#chartMessageBody,#positionPanel,#positionQuickEditor,input[type=range],select');
     }
     document.addEventListener('touchmove',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
     chartContainer.addEventListener('wheel',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
@@ -5125,6 +5097,31 @@ html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adj
       const isBusy=()=>!!(first||channelSecond||editDrag||gesture||chartTap||dialog.open);
       updateMode();syncControls();return {cancel,clearContext,load,schedule,refreshData,isBusy};
     })();
+
+    // Restore the automatic main candle range when a new two-finger plot pinch
+    // starts. Native chart gestures retain ownership of horizontal zoom and
+    // right-axis vertical dragging; overlays follow the resulting price scale.
+    function mobileMainPlotPinch(e){
+      if(!mobileLayout.matches||e.touches.length!==2||!e.target?.closest?.('.tv-lightweight-charts'))return false;
+      const r=chartContainer.getBoundingClientRect();
+      const w=chart.timeScale().width(),h=chart.panes()[0]?.getHeight()||0;
+      return w>0&&h>0&&Array.from(e.touches).every(t=>t.clientX>=r.left&&t.clientX<r.left+w&&t.clientY>=r.top&&t.clientY<r.top+h);
+    }
+    function redrawMobilePriceOverlays(){
+      drawingTools.schedule();vpSchedule();scheduleDivergenceDraw();schedulePositionRail();
+    }
+    chartContainer.addEventListener('touchstart',e=>{
+      if(!mobileMainPlotPinch(e))return;
+      candleSeries.priceScale().applyOptions({autoScale:true});
+      requestAnimationFrame(redrawMobilePriceOverlays);
+    },{capture:true,passive:true});
+    // Refresh overlays during native price-axis touch drag (no time-scale event).
+    let mobilePriceOverlayFrame=0;
+    const queueMobilePriceOverlays=()=>{
+      if(!mobileLayout.matches||mobilePriceOverlayFrame)return;
+      mobilePriceOverlayFrame=requestAnimationFrame(()=>{mobilePriceOverlayFrame=0;redrawMobilePriceOverlays();});
+    };
+    for(const event of ['touchmove','touchend','touchcancel'])chartContainer.addEventListener(event,queueMobilePriceOverlays,{passive:true});
 
     function applyThemePreference(pref,persist=false){
       if(!['auto','light','dark','black'].includes(pref))pref='auto';
