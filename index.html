@@ -10,6 +10,8 @@
       document.documentElement.dataset.themePreference=pref;
       const mobile=matchMedia('(max-width: 700px), (max-width: 900px) and (pointer: coarse), (hover: none) and (pointer: coarse)').matches;
       document.documentElement.classList.toggle('mobile-chart',mobile);
+      const kakao=/KAKAOTALK/i.test(navigator.userAgent)||new URLSearchParams(location.search).get('compact')==='1';
+      document.documentElement.classList.toggle('kakao-browser',kakao);
       document.documentElement.dataset.theme=pref==='auto'?(mobile?'light':'dark'):pref;
     })();
   </script>
@@ -1124,6 +1126,111 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
 }
 .mobile-pane-resize.is-resizing::before{height:2px;background:#2962ff;opacity:1}
 .mobile-pane-resize.is-resizing::after{background:#2962ff;border-color:#2962ff}
+
+/* KakaoTalk webview has a narrower CSS viewport than the normal mobile browser.
+   Compact UI only; no page-wide zoom or transform, so chart touch coordinates stay accurate. */
+html.mobile-chart.kakao-browser{font-size:14px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.mobile-chart.kakao-browser body{-webkit-text-size-adjust:100%;text-size-adjust:100%;gap:3px;padding-left:4px;padding-right:4px}
+.mobile-chart.kakao-browser .toolbar{
+ --toolbar-control-height:44px;gap:2px;
+ grid-template-columns:minmax(0,1.65fr) minmax(0,.80fr) minmax(0,.65fr) minmax(0,.65fr) minmax(0,.65fr) clamp(105px,30vw,180px)
+}
+.mobile-chart.kakao-browser #symbolMobileLabel{gap:2px}
+.mobile-chart.kakao-browser #symbolMobileName{font-size:clamp(12px,3.7vw,16px)}
+.mobile-chart.kakao-browser #symbolMobileCode{font-size:11px}
+.mobile-chart.kakao-browser .tf-display,.mobile-chart.kakao-browser #calendarDisplay,
+.mobile-chart.kakao-browser #indToggleBtn::after,.mobile-chart.kakao-browser #drawToggle::after{font-size:clamp(12px,3.6vw,15px);line-height:1.08}
+.mobile-chart.kakao-browser #intradayDisplay{font-size:clamp(11px,3.4vw,14px)}
+.mobile-chart.kakao-browser .tf-display::after{font-size:10px;margin-top:2px}
+.mobile-chart.kakao-browser #toolbarSettingsGroup{gap:2px}
+.mobile-chart.kakao-browser #toolbarSettingsGroup>button{font-size:21px}
+.mobile-chart.kakao-browser #activeIndicatorStrip,.mobile-chart.kakao-browser #activeIndicatorStrip .active-ind-chip{height:33px;min-height:33px;max-height:33px}
+.mobile-chart.kakao-browser #activeIndicatorStrip .active-ind-chip button{font-size:14px;padding:0 7px}
+.mobile-chart.kakao-browser #activeIndicatorStrip .active-ind-chip .ind-x{width:29px;font-size:20px;padding:0}
+.mobile-chart.kakao-browser #positionPanel{padding:4px;gap:2px;top:4px;font-size:11px}
+.mobile-chart.kakao-browser #positionPanel .position-quote{gap:3px;align-items:center}
+.mobile-chart.kakao-browser #positionQuote{font-size:15px;white-space:nowrap}
+.mobile-chart.kakao-browser #positionPanel .position-quote>span,.mobile-chart.kakao-browser #positionPanel .position-result{font-size:11px}
+.mobile-chart.kakao-browser #positionPanel :is(#positionAsOf,#positionEntrySummary,#chartRefreshStatus,#positionQuickMessage){font-size:10px;line-height:1.2}
+.mobile-chart.kakao-browser #positionPanel :is(#positionEdit,#positionCompactToggle,#chartRefreshNow){
+ width:26px;min-width:26px;height:29px;min-height:29px;flex:0 0 26px;font-size:15px;padding:0;
+}
+.mobile-chart.kakao-browser #positionPanel #positionEdit{margin-left:auto;justify-content:center}
+.mobile-chart.kakao-browser #positionPanel .position-quick-actions button{font-size:12px;min-height:32px;padding:3px}
+.mobile-chart.kakao-browser .position-grip{font-size:11px;min-height:30px;line-height:1.2}
+.mobile-chart.kakao-browser .position-grip-projection,.mobile-chart.kakao-browser .position-grip-rate{font-size:10px;line-height:1.2}
+.mobile-chart.kakao-browser .position-grip-delete{font-size:17px;width:24px;height:24px;min-height:24px}
+.mobile-chart.kakao-browser #positionQuickEditor{width:200px;font-size:14px;gap:5px}
+.mobile-chart.kakao-browser #positionQuickEditor input,.mobile-chart.kakao-browser #positionQuickEditor button{font-size:14px;min-height:36px}
+.mobile-chart.kakao-browser #lowerPanePager{flex-basis:36px;height:36px;min-height:36px;max-height:36px;gap:6px}
+.mobile-chart.kakao-browser #lowerPanePager span{font-size:13px}
+.mobile-chart.kakao-browser #lowerPanePager button{min-height:30px;flex-basis:40px;font-size:15px}
+.mobile-chart.kakao-browser #candleTooltip,.mobile-chart.kakao-browser #drawHint,.mobile-chart.kakao-browser #vpTools{font-size:13px}
+.mobile-chart.kakao-browser #vpTools button,.mobile-chart.kakao-browser #drawSelectionBar button{font-size:13px;min-height:34px}
+.mobile-chart.kakao-browser #chartMainWrap{--draw-rail-width:34px}
+.mobile-chart.kakao-browser #quickDrawRail button{height:34px;font-size:19px}
+.mobile-chart.kakao-browser #quickDrawRail .draw-tool-icon{font-size:20px}
+/* Keep touch targets large enough and modal headers/footers fixed, but compact the lettering. */
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu,#symbolPicker,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings)[open]{
+ font-size:16px;gap:6px;padding:max(7px,env(safe-area-inset-top)) max(9px,env(safe-area-inset-right)) max(20px,calc(env(safe-area-inset-bottom) + 14px)) max(9px,env(safe-area-inset-left))
+}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu,#symbolPicker,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-head,.stock-dialog-head,.dialog-head){min-height:47px;padding:3px 0 6px}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu,#symbolPicker,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-head,.stock-dialog-head,.dialog-head) strong{font-size:21px;line-height:1.25}
+.mobile-chart.kakao-browser :is(#indPickerClose,#drawPickerClose,#symbolPickerClose,#settingClose,#drawOptionClose,#positionClose,#mainSettingsClose){
+ flex-basis:44px;width:44px;min-width:44px;height:44px;min-height:44px;font-size:26px;
+}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-foot,.dialog-foot,.mobile-modal-foot){padding:7px 0 2px;gap:7px}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(.ind-picker-foot,.dialog-foot,.mobile-modal-foot)>button{font-size:17px;min-height:45px}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog) .ind-row,.mobile-chart.kakao-browser #indMenu #indPickerList .ind-row{font-size:16px;min-height:46px;padding:4px 3px;gap:5px}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu) .ind-item,.mobile-chart.kakao-browser #drawMenu .draw-choice,.mobile-chart.kakao-browser #drawMenu #drawShareLabel{font-size:16px;line-height:1.3;min-height:42px}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu) .ind-gear{min-width:42px;min-height:42px;font-size:22px}
+.mobile-chart.kakao-browser #drawMenu .draw-tool-icon{font-size:20px;width:22px}
+.mobile-chart.kakao-browser #drawMenu :is(.draw-lock-state,#drawShareState),.mobile-chart.kakao-browser #symbolPickerList .stock-pick-row small,.mobile-chart.kakao-browser #mainSettings .stock-setting-action small{font-size:13px}
+.mobile-chart.kakao-browser :is(#indMenu,#drawMenu,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) input[type=checkbox]{width:22px;height:22px;min-width:22px}
+.mobile-chart.kakao-browser #indMenu .ind-section-title{font-size:15px}
+.mobile-chart.kakao-browser :is(#indSearch,#symbolSearch){font-size:16px;min-height:44px}
+.mobile-chart.kakao-browser #symbolPickerList .stock-pick-row{font-size:17px;min-height:49px}
+.mobile-chart.kakao-browser #symbolPicker .stock-market-filter button{font-size:15px;min-height:42px}
+.mobile-chart.kakao-browser :is(#indicatorDialog,#drawDialog,#positionDialog,#mainSettings) :is(input[type=number],select){font-size:16px;min-height:40px}
+.mobile-chart.kakao-browser :is(#indicatorDialog,#drawDialog,#mainSettings) :is(.stock-slider-value,.draw-range output){font-size:14px}
+.mobile-chart.kakao-browser #mainSettings .stock-setting-action,.mobile-chart.kakao-browser #positionDialog :is(.position-field,.position-check,.position-target-head,.position-fees summary){font-size:16px;min-height:0}
+.mobile-chart.kakao-browser #mainSettings .stock-setting-action{min-height:46px}
+.mobile-chart.kakao-browser #mainSettings :is(#refreshSettingsNow,#themeSelect,#autoRefreshInterval){font-size:15px;min-height:40px}
+.mobile-chart.kakao-browser #indicatorDialog :is(.divergence-option-note,.ind-section-title),.mobile-chart.kakao-browser #drawDialog .fib-level-note,.mobile-chart.kakao-browser #positionDialog .position-note,.mobile-chart.kakao-browser #positionDialog .position-target-group small,.mobile-chart.kakao-browser #positionDialog #positionFeeNote{font-size:13px}
+.mobile-chart.kakao-browser #indicatorDialog .divergence-option-head{font-size:17px}
+.mobile-chart.kakao-browser #positionDialog .position-details>div{font-size:14px}
+.mobile-chart.kakao-browser #positionDialog button{font-size:15px;min-height:40px}
+.mobile-chart.kakao-browser #chartMessageTitle{font-size:20px}
+.mobile-chart.kakao-browser #chartMessageBody,.mobile-chart.kakao-browser #chartMessagePopup button{font-size:16px;min-height:42px}
+.mobile-chart.kakao-browser #indicatorDialog .avg-line :is(input[type=number],select),.mobile-chart.kakao-browser #positionDialog .position-target-row input[type=number]{font-size:14px;min-height:36px}
+.mobile-chart.kakao-browser #drawDialog .fib-level-editor input{font-size:15px;min-height:38px}
+.mobile-chart.kakao-browser #drawDialog .fib-level-editor button{min-height:38px}
+.mobile-chart.kakao-browser.keyboard-open :is(#indMenu,#drawMenu,#symbolPicker,#indicatorDialog,#drawDialog,#positionDialog,#mainSettings)[open]{padding-bottom:8px}
+@media(max-width:359px){
+ .mobile-chart.kakao-browser .toolbar{grid-template-columns:minmax(0,1.6fr) minmax(0,.76fr) minmax(0,.62fr) minmax(0,.62fr) minmax(0,.62fr) clamp(94px,30vw,108px)}
+ .mobile-chart.kakao-browser #toolbarSettingsGroup>button{font-size:19px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .mobile-chart.kakao-browser .toolbar{--toolbar-control-height:38px}
+ .mobile-chart.kakao-browser #lowerPanePager{flex-basis:32px;height:32px;min-height:32px;max-height:32px}
+}
+
+/* One-tap divergence shortcut, directly left of the position card button. */
+#quickTrendToggle{box-sizing:border-box;width:36px;height:var(--toolbar-control-height);min-height:var(--toolbar-control-height);max-height:var(--toolbar-control-height);display:grid;place-items:center;padding:0;border-radius:6px;font-size:21px;font-weight:750;line-height:1}
+#quickTrendToggle[aria-pressed="true"]{background:#2962ff;border-color:#2962ff;color:#fff}
+.mobile-chart .toolbar{grid-template-columns:minmax(0,1.62fr) minmax(0,.77fr) minmax(0,.64fr) minmax(0,.61fr) minmax(0,.61fr) clamp(122px,39vw,260px)}
+.mobile-chart #toolbarSettingsGroup>button{flex:1 1 0;min-width:0;width:0;padding:0;font-size:25px}
+.mobile-chart #calendarDisplay,.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:clamp(13px,4.1vw,19px)}
+.mobile-chart.kakao-browser .toolbar{grid-template-columns:minmax(0,1.62fr) minmax(0,.77fr) minmax(0,.64fr) minmax(0,.61fr) minmax(0,.61fr) clamp(122px,39vw,240px)}
+.mobile-chart.kakao-browser #toolbarSettingsGroup>button{font-size:20px}
+.mobile-chart.kakao-browser #calendarDisplay,.mobile-chart.kakao-browser #indToggleBtn::after,.mobile-chart.kakao-browser #drawToggle::after{font-size:clamp(11px,3.3vw,15px)}
+@media(max-width:359px){
+ .mobile-chart .toolbar,.mobile-chart.kakao-browser .toolbar{grid-template-columns:minmax(0,1.5fr) minmax(0,.72fr) minmax(0,.62fr) minmax(0,.62fr) minmax(0,.62fr) clamp(112px,37vw,133px)}
+ .mobile-chart #toolbarSettingsGroup>button{font-size:21px}
+ .mobile-chart.kakao-browser #toolbarSettingsGroup>button{font-size:18px}
+ .mobile-chart #calendarDisplay,.mobile-chart #indToggleBtn::after,.mobile-chart #drawToggle::after{font-size:13px}
+ .mobile-chart.kakao-browser #calendarDisplay,.mobile-chart.kakao-browser #indToggleBtn::after,.mobile-chart.kakao-browser #drawToggle::after{font-size:11px}
+}
 </style>
 </head>
 <body>
@@ -1228,6 +1335,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     <div id="activeIndicatorStrip" aria-label="활성 지표 설정 및 해제" hidden></div>
     </div>
       <div id="toolbarSettingsGroup">
+        <button type="button" class="ind-toggle-btn" id="quickTrendToggle" aria-pressed="false" aria-label="상승·하락 다이버전스 일괄 표시" title="상승·하락 다이버전스 일괄 표시">⇅</button>
         <button type="button" class="ind-toggle-btn" id="positionPanelToggle" aria-controls="positionPanel" aria-pressed="true" aria-label="현재가 및 진입가 창 숨기기" title="현재가 및 진입가 창 숨기기">₩</button>
         <button type="button" class="ind-toggle-btn" id="quickDrawToggle" aria-controls="quickDrawRail" aria-pressed="false" aria-label="우측 도구 모음 펼치기" title="우측 도구 모음 펼치기">✎</button>
         <button type="button" class="ind-toggle-btn" id="mainSettingsButton" aria-label="차트 설정" title="차트 설정" aria-haspopup="dialog">⚙</button>
@@ -1543,9 +1651,11 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     const themeSelect=document.getElementById('themeSelect');
     themeSelect.value=root.dataset.themePreference||'auto';
     function themeColor(name){return getComputedStyle(root).getPropertyValue('--'+name).trim();}
+    const isCompactKakao=()=>root.classList.contains('mobile-chart')&&root.classList.contains('kakao-browser');
+    const chartAxisFontSize=()=>root.classList.contains('mobile-chart')?(isCompactKakao()?13:20):12;
     function chartThemeOptions(){
       const base=themeColor('bg'),text=themeColor('text'),grid=themeColor('grid'),border=themeColor('axis-border'),cross=themeColor('crosshair'),label=themeColor('crosshair-label');
-      return {layout:{background:{color:base},textColor:text,fontSize:root.classList.contains('mobile-chart')?20:12,panes:{separatorColor:border,separatorHoverColor:cross}},
+      return {layout:{background:{color:base},textColor:text,fontSize:chartAxisFontSize(),panes:{separatorColor:border,separatorHoverColor:cross}},
         grid:{vertLines:{color:grid},horzLines:{color:grid}},
         leftPriceScale:{borderColor:border},rightPriceScale:{borderColor:border},timeScale:{borderColor:border},
         crosshair:{vertLine:{color:cross,labelBackgroundColor:label},horzLine:{color:cross,labelBackgroundColor:label}}};
@@ -2106,7 +2216,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
         const panelReserve=Math.max(railInset,Math.min(reserve,Math.max(0,w-170)));
         positionPanel.style.left='';positionPanel.style.top='';positionPanel.style.maxHeight='';
         positionPanel.style.right=(axis+panelReserve+5)+'px';
-        positionPanel.style.maxWidth=Math.max(68,Math.min(200,w-panelReserve-10))+'px';
+        positionPanel.style.maxWidth=Math.max(68,Math.min(isCompactKakao()?178:200,w-panelReserve-10))+'px';
       }else if(!positionPanel.hidden){
         const right=Math.max(8,plotRight);
         positionPanel.style.right='auto';
@@ -2740,7 +2850,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
 
     resetColorsBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      activeIndicators.clear();persistActiveIndicators();
+      clearQuickTrendSnapshot();activeIndicators.clear();persistActiveIndicators();
       indCheckboxes.forEach(cb=>cb.checked=false);
       indColors={...defaultColors};custom={};
       for(const kind of avgKinds)avgGroups[kind]=defaultAverageLines(kind);
@@ -3731,6 +3841,77 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
       note.textContent='선택한 지표 값과 같은 봉의 주가 고점·저점을 비교합니다. 자동은 지표 원래 선, 막대, 신호선 순으로 표시 중인 값을 사용합니다. 확정 신호는 오른쪽 확인 봉 이후에 표시되며 마지막 저장 봉은 미완성으로 간주합니다. 미확정 신호는 변경되거나 사라질 수 있습니다.';
       body.append(note);
     }
+
+    const quickTrendKey='stock_quick_trend_v1';
+    const quickTrendKinds=['rsi','macd','mao'];
+    const quickTrendFlags=['divBull','divBear','divHiddenBull','divHiddenBear','divPrice','divPane','divArrows'];
+    const quickTrendAllowed=[...quickTrendFlags,'mainOn','histOn'];
+    const quickTrendButton=document.getElementById('quickTrendToggle');
+    function validateQuickTrendSnapshot(value){
+      if(!value||typeof value!=='object'||Array.isArray(value)||value.version!==1||
+         !Number.isInteger(value.page)||value.page<0||value.page>4||
+         !value.indicators||typeof value.indicators!=='object'||Array.isArray(value.indicators))return false;
+      if(Object.keys(value.indicators).length!==quickTrendKinds.length)return false;
+      return quickTrendKinds.every(k=>{
+        const row=value.indicators[k];
+        if(!row||typeof row!=='object'||typeof row.active!=='boolean'||!row.flags||typeof row.flags!=='object'||Array.isArray(row.flags))return false;
+        return Object.keys(row.flags).every(key=>quickTrendAllowed.includes(key)&&(row.flags[key]===0||row.flags[key]===1));
+      });
+    }
+    let quickTrendSnapshot=null;
+    try{const saved=JSON.parse(localStorage.getItem(quickTrendKey)||'null');if(validateQuickTrendSnapshot(saved))quickTrendSnapshot=saved;}catch{}
+    function updateQuickTrendButton(){
+      const on=!!quickTrendSnapshot;
+      quickTrendButton.setAttribute('aria-pressed',String(on));
+      quickTrendButton.title=on?'추세 일괄 표시 해제 · 이전 지표 설정 복원':'RSI · MACD · MAO 상승·하락 다이버전스 일괄 표시';
+      quickTrendButton.setAttribute('aria-label',quickTrendButton.title);
+    }
+    function storeQuickTrendSnapshot(){
+      try{if(quickTrendSnapshot)localStorage.setItem(quickTrendKey,JSON.stringify(quickTrendSnapshot));else localStorage.removeItem(quickTrendKey);}catch{}
+      updateQuickTrendButton();
+    }
+    function clearQuickTrendSnapshot(){quickTrendSnapshot=null;storeQuickTrendSnapshot();}
+    function quickTrendChanges(config,kind){
+      const next=Object.fromEntries(quickTrendFlags.map(k=>[k,1]));
+      if(!config.mainOn&&!config.signalOn&&!config.histOn)next[kind==='mao'?'histOn':'mainOn']=1;
+      return next;
+    }
+    function toggleQuickTrend(){
+      const range=chart.timeScale().getVisibleLogicalRange();
+      if(quickTrendSnapshot){
+        const previous=quickTrendSnapshot;
+        for(const k of quickTrendKinds){
+          const row=previous.indicators[k];
+          // Restore only fields changed by this shortcut; unrelated edits are retained.
+          if(row.active)activeIndicators.add(k);else activeIndicators.delete(k);
+          custom[k]={...cfg(k),...row.flags};
+        }
+        lowerPage=previous.page;
+        clearQuickTrendSnapshot();
+      }else{
+        const snapshot={version:1,page:Math.max(0,Math.min(4,lowerPage)),indicators:{}};
+        for(const k of quickTrendKinds){
+          const config=cfg(k),next=quickTrendChanges(config,k),flags={};
+          for(const key of Object.keys(next))flags[key]=Number(config[key])===1?1:0;
+          snapshot.indicators[k]={active:activeIndicators.has(k),flags};
+          custom[k]={...config,...next};activeIndicators.add(k);
+        }
+        quickTrendSnapshot=snapshot;storeQuickTrendSnapshot();
+        // Preserve the user's configured number of lower panes; make the first trend indicator visible.
+        const state=lowerPageState(activeIndicators,0,lowerPageLimit());
+        lowerPage=Math.max(0,Math.floor(state.keys.indexOf('rsi')/lowerPageLimit()));
+      }
+      indCheckboxes.forEach(cb=>{if(quickTrendKinds.includes(cb.value))cb.checked=activeIndicators.has(cb.value);});
+      persistActiveIndicators();save();
+      if(range)chart.timeScale().setVisibleLogicalRange(range);
+      layoutGutter();scheduleDivergenceDraw();scheduleIndicatorDismiss();
+    }
+    quickTrendButton.addEventListener('click',toggleQuickTrend);
+    updateQuickTrendButton();
+    if(quickTrendSnapshot&&activeIndicators.has('rsi')){
+      const state=lowerPageState(activeIndicators,0,lowerPageLimit());
+      lowerPage=Math.max(0,Math.floor(state.keys.indexOf('rsi')/lowerPageLimit()));
+    }
     function clearDivergenceSignals(){divergenceSignals.clear();scheduleDivergenceDraw();}
     function scheduleDivergenceDraw(){if(!divergenceSignals.size&&divergenceCanvas.hidden)return;if(!divergenceFrame)divergenceFrame=requestAnimationFrame(()=>{divergenceFrame=0;drawDivergences();});}
     function drawDivergences(){
@@ -3778,7 +3959,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
           }
           const sourceLabel=divergenceSources.get(k)==='sig'?' 신호선':divergenceSources.get(k)==='hist'&&k!=='mao'?' 막대':'';
           const label=(main?k.toUpperCase()+sourceLabel+' ':sourceLabel.trim()?(sourceLabel.trim()+' '):'')+divergenceNames[kind]+(confirmed?'':' 미확정');
-          const labelFont=mobileLayout.matches?15:12,labelHeight=mobileLayout.matches?18:14,labelGap=labelHeight+1,labelMargin=labelHeight/2+1;
+          const labelFont=isCompactKakao()?11:mobileLayout.matches?15:12,labelHeight=isCompactKakao()?14:mobileLayout.matches?18:14,labelGap=labelHeight+1,labelMargin=labelHeight/2+1;
           ctx.font=labelFont+'px system-ui, sans-serif';ctx.textBaseline='middle';
           const tw=ctx.measureText(label).width+8,lx=Math.max(1,Math.min(w-tw-1,x2-tw/2));
           let ly=Math.max(labelMargin,Math.min(ph-labelMargin,y2+sign*(c.divArrows?22:12)));
@@ -3817,7 +3998,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     setInterval(()=>{if(divergenceSignals.size&&!document.hidden)scheduleDivergenceDraw();},200);
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
-    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{fontSize:mobileLayout.matches?20:12,panes:{enableResize:!mobileLayout.matches}}});
+    const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{fontSize:chartAxisFontSize(),panes:{enableResize:!mobileLayout.matches}}});
     const compactToggle=document.getElementById('positionCompactToggle');
     positionPanel.dataset.mobileExpanded='false';
     compactToggle.onclick=e=>{e.stopPropagation();const on=positionPanel.dataset.mobileExpanded!=='true';positionPanel.dataset.mobileExpanded=String(on);compactToggle.setAttribute('aria-expanded',String(on));compactToggle.textContent=on?'▴':'▾';compactToggle.title=on?'가격선 메뉴 접기':'가격선 메뉴 펼치기';compactToggle.setAttribute('aria-label',on?'현재가 및 가격선 메뉴 접기':'현재가 및 가격선 메뉴 펼치기');schedulePositionRail();};
@@ -4424,7 +4605,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
           const firstLabel=measurePriceNames[m.startField],lastLabel=measurePriceNames[m.endField];
           const title=pending?'시작 '+firstLabel:sign+m.rate.toFixed(2)+'%';
           const detail=pending?fmt(m.start):firstLabel+' '+fmt(m.start)+' → '+lastLabel+' '+fmt(m.end);
-          const font=mobileLayout.matches?18:13;
+          const font=isCompactKakao()?13:mobileLayout.matches?18:13;
           ctx.font='bold '+font+'px sans-serif';const tw=ctx.measureText(title).width;
           ctx.font=(font-2)+'px sans-serif';const dw=ctx.measureText(detail).width;
           const bw=Math.min(w-8,Math.max(tw,dw)+18),bh=font*2+15;
@@ -4440,7 +4621,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
           }
           ctx.restore();return;
         }
-        ctx.setLineDash([]);ctx.font=(mobileLayout.matches?16:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
+        ctx.setLineDash([]);ctx.font=(isCompactKakao()?11:mobileLayout.matches?16:11)+'px sans-serif';ctx.textBaseline='bottom';ctx.fillStyle=o.line;
         for(const q of g.list){
           if(!q.label)continue;
           if(s.type==='cycle'){if(q.x>=0&&q.x<=w)ctx.fillText(q.label,Math.min(q.x+4,w-45),Math.min(h-3,20));}
@@ -4934,7 +5115,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
     themeSelect.addEventListener('change',()=>applyThemePreference(themeSelect.value,true));
     mobileLayout.addEventListener('change',()=>{if(themeSelect.value==='auto')applyThemePreference('auto');});
     // Chart keys only; no credentials, cookies or unrelated localStorage.
-    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,mobilePaneRatioKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
+    const exactBackupKeys=new Set([pcPaneLimitKey,mobilePaneLimitKey,mobilePaneRatioKey,quickTrendKey,quickDrawRailKey,positionPanelVisibleKey,autoRefreshKey,'stock_chart_theme_v1','stock_last_chart_v1','stock_active_indicators_v1','tv_chart_ind_colors_v1','stock_indicator_options','stock_average_groups_v1','stock_average_groups_v2','stock_bb_presets_v1','stock_draw_style_v1','stock_draw_lock_v1',...vpIds.map(id=>'stock_'+id),...Object.keys(cpDefaults).map(id=>'stock_'+id)]);
     const backupDynamicKey=/^stock_(?:position_v1|draw_shapes_shared_v2|draw_sharing_v3):[A-Z0-9.-]{1,10}$|^stock_draw_shapes_(?:v1|optional_v3):[A-Z0-9.-]{1,10}:(?:5m|15m|60m|4h|1d|1w|1M|1y)$/;
     const isBackupKey=key=>exactBackupKeys.has(key)||backupDynamicKey.test(key);
     function readChartSettings(){
@@ -4947,6 +5128,7 @@ html:not(.mobile-chart) #positionQuickEditor{z-index:36;background:var(--panel)}
       if(key===autoRefreshKey){try{const v=JSON.parse(value);return !!v&&typeof v.enabled==='boolean'&&[30,60,180,300].includes(v.interval);}catch{return false;}}
       if(key===pcPaneLimitKey||key===mobilePaneLimitKey)return /^[1-4]$/.test(value);
       if(key===mobilePaneRatioKey){try{return validMobilePaneRatios(JSON.parse(value));}catch{return false;}}
+      if(key===quickTrendKey){try{return validateQuickTrendSnapshot(JSON.parse(value));}catch{return false;}}
       if(key===quickDrawRailKey||key===positionPanelVisibleKey)return value==='true'||value==='false';
       if(key==='stock_chart_theme_v1')return ['auto','light','dark','black'].includes(value);
       if(/^stock_(?:vp|cp)/.test(key))return /^[A-Za-z0-9#.+-]{1,64}$/.test(value);
