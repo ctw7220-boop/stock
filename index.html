@@ -2,13 +2,15 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>주식 차트</title>
   <script>
     // Apply the chosen theme before the first visible frame.
     (()=>{let pref='auto';try{const s=localStorage.getItem('stock_chart_theme_v1');if(['auto','light','dark','black'].includes(s))pref=s;}catch{}
       document.documentElement.dataset.themePreference=pref;
-      document.documentElement.dataset.theme=pref==='auto'?(matchMedia('(max-width: 900px) and (pointer: coarse), (max-width: 700px)').matches?'light':'dark'):pref;
+      const mobile=matchMedia('(max-width: 700px), (max-width: 900px) and (pointer: coarse), (hover: none) and (pointer: coarse)').matches;
+      document.documentElement.classList.toggle('mobile-chart',mobile);
+      document.documentElement.dataset.theme=pref==='auto'?(mobile?'light':'dark'):pref;
     })();
   </script>
   <style>
@@ -200,7 +202,7 @@
 @media(max-width:700px){#indicatorDialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;box-sizing:border-box;max-height:80dvh;border-radius:16px 16px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom))}#indicatorDialog .ind-row{min-height:44px}#indicatorDialog input:not([type=checkbox]),#indicatorDialog select{font-size:16px;min-height:36px} .ind-gear{min-width:44px;min-height:44px}#vpTools button{min-height:44px}#vpTools input{min-height:32px}}
 .vpHandle{position:absolute;z-index:6;transform:translate(-50%,-50%);width:36px;height:44px;border:0;border-radius:8px;background:#4285d4;color:white;font-size:20px;touch-action:none;cursor:ew-resize;user-select:none}.vpHandle[hidden]{display:none}
 
-@media (max-width: 900px) and (pointer: coarse), (max-width: 700px) {
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse) {
  html,body {width:100%;height:100%;overflow:hidden;overscroll-behavior:none;}
  body {box-sizing:border-box;height:100dvh;display:flex;flex-direction:column;padding:6px 6px max(4px,env(safe-area-inset-bottom));gap:4px;}
  .toolbar {flex:0 0 auto;margin:0;gap:5px;position:relative;z-index:40;}
@@ -247,7 +249,7 @@
 #activeIndicatorStrip button:hover{background:var(--control)}
 #activeIndicatorStrip button .ind-x{color:var(--chip-x);font-size:15px;margin-left:4px}
 #indicatorToolRow #indWrapper,#indicatorToolRow #drawWrapper{flex:0 0 auto}
-@media(max-width:900px) and (pointer:coarse),(max-width:700px){#activeIndicatorStrip button{min-height:34px;font-size:13px;padding:5px 7px}}
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){#activeIndicatorStrip button{min-height:34px;font-size:13px;padding:5px 7px}}
 .draw-icon{display:inline-block;width:20px;height:14px;border:2px solid currentColor;box-sizing:border-box}
 .draw-icon.ellipse{border-radius:50%}
 .draw-icon.long{width:26px;height:9px}
@@ -259,12 +261,12 @@
 #drawMoveSurface:active{cursor:grabbing}
 #drawRotate{position:absolute;z-index:24;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;border:1px solid var(--chip-text);background:#2962ff;color:white;font-size:20px;line-height:1;cursor:grab;touch-action:none;padding:0}
 #drawRotate:active{cursor:grabbing}
-@media(max-width:900px) and (pointer:coarse),(max-width:700px){#drawRotate{width:38px;height:38px}}
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){#drawRotate{width:38px;height:38px}}
 #drawSelectionBar{position:absolute;z-index:25;display:flex;flex-wrap:wrap;align-items:center;gap:3px;background:var(--selection);border:1px solid var(--border);border-radius:7px;padding:3px;box-shadow:0 3px 10px #0005;max-width:100%;box-sizing:border-box}
 #drawSelectionBar button{background:var(--control);color:#fff;border:0;border-radius:4px;padding:7px 8px;font-size:13px;min-height:32px;white-space:nowrap;cursor:pointer;touch-action:none}
 #drawSelectionBar button.delete{background:#8a303b}
 .draw-resize:active{cursor:grabbing}
-@media(max-width:900px) and (pointer:coarse),(max-width:700px){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  .draw-resize{width:34px;height:34px}.draw-resize::after{inset:11px}
  #drawSelectionBar button{min-height:39px;font-size:14px;padding:6px 8px}
 }
@@ -290,7 +292,7 @@
 #drawDialog .dialog-head,#drawDialog .dialog-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #drawDialog .dialog-foot{margin-top:16px}
 .draw-range{display:flex;align-items:center;gap:6px}.draw-range output{min-width:42px;text-align:right}
-@media(max-width:900px) and (pointer:coarse),(max-width:700px){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  #drawMenu{position:fixed;left:6px;right:6px;top:auto;min-width:0;max-height:65dvh;overflow-y:auto;overscroll-behavior:contain}
  #drawMenu .draw-choice{min-height:44px;font-size:15px}
  #drawDialog{position:fixed;inset:auto 0 0;margin:0;width:100%;max-width:100%;max-height:80dvh;border-radius:16px 16px 0 0;padding:16px 16px max(16px,env(safe-area-inset-bottom));overscroll-behavior:contain}
@@ -312,10 +314,10 @@
 :root[data-theme="light"] #indicatorDialog .avg-line button,
 :root[data-theme="light"] #drawDialog .fib-level-editor button{color:#fff}
 :root[data-theme="light"] .ind-menu,:root[data-theme="light"] #candleTooltip{box-shadow:0 8px 24px #28374822}
-@media(max-width:900px) and (pointer:coarse),(max-width:700px){#themeSelect{font-size:13px;min-height:34px;max-width:100px;padding:4px 1px}}
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){#themeSelect{font-size:13px;min-height:34px;max-width:100px;padding:4px 1px}}
 
 /* Fixed mobile viewport: the chart owns the gestures, never the document. */
-@media (max-width:900px) and (pointer:coarse),(max-width:700px){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  html{position:fixed;inset:0;height:100%;width:100%;overflow:hidden;overscroll-behavior:none}
  body{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-height:100dvh;overflow:hidden;overscroll-behavior:none}
  .toolbar{min-width:0;max-width:100%;overflow:visible}
@@ -341,7 +343,7 @@
 #indMenu .ind-picker-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:0 0 auto}
 #indMenu #indEmpty{padding:16px 8px;text-align:center;color:var(--muted)}
 #indMenu .ind-footer{display:none}
-@media(max-width:900px) and (pointer:coarse),(max-width:700px){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  #indMenu{inset:auto 0 0;margin:0;width:100%;height:85vh;height:85dvh;max-height:85vh;max-height:85dvh;padding:16px 14px max(12px,env(safe-area-inset-bottom));border-radius:16px 16px 0 0}
  #indMenu .ind-picker-head button,#indPickerDone{min-height:42px}
  #indMenu #indPickerList .ind-row{min-height:44px}
@@ -396,7 +398,7 @@
 .position-details>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:5px 0;font-size:13px}
 .position-note,#positionError{font-size:12px;line-height:1.5;color:var(--muted2)}
 #positionError{color:var(--danger)}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  #positionPanel{padding:3px 6px;gap:3px}
  #positionEdit{min-height:32px;font-size:12px;padding:3px 6px}
  .position-result{font-size:12px;gap:4px}
@@ -430,7 +432,7 @@
 #positionPicker[hidden]{display:none}
 .position-pick-hint{position:absolute;top:7px;left:7px;display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:6px;background:var(--tooltip);padding:5px;font-size:12px}
 .position-pick-hint button{background:var(--control);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:6px;cursor:pointer}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  #positionPanel{right:4px;top:4px;max-width: min(205px,calc(100% - 60px));padding:3px 5px}
  #positionEdit{min-height:30px}
  #positionQuote{font-size:14px}
@@ -454,7 +456,7 @@
 .position-target-label{font-size:12px;white-space:nowrap}
 .position-target-group small{font-size:11px;color:var(--muted2)}
 .position-fee-presets{display:flex;gap:6px;margin-top:6px}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  .position-grip{min-height:22px;font-size:11px;padding:3px}
  .position-target-row{grid-template-columns:minmax(32px,auto) 18px minmax(45px,1.2fr) minmax(35px,.8fr) auto auto;gap:3px}
  .position-target-row input[type=number]{font-size:16px;padding:5px 2px}
@@ -478,7 +480,7 @@
 #quickEditorError{color:var(--danger);font-size:11px}
 .quick-editor-profit{flex-wrap:wrap}
 .position-target-projection{grid-column:1/-1;text-align:right;font-size:11px;font-variant-numeric:tabular-nums}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  .position-quick-actions button{min-height:30px}
  .position-grip{min-height:31px}
  .quick-editor-field input{font-size:16px}
@@ -495,7 +497,7 @@
 .position-grip-leader[hidden]{display:none}
 #positionRailOverflow{pointer-events:auto;border:1px solid var(--border);background:var(--control);color:var(--text);border-radius:4px;font-size:10px;padding:3px;cursor:pointer}
 #positionRailOverflow[hidden]{display:none}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  .position-grip{padding:3px 4px;line-height:13px;font-size:11px}
  .position-grip-projection,.position-grip-rate{font-size:10px}
 }
@@ -533,7 +535,7 @@
 /* Sticky header is opaque and stays above scrollable settings in every modal. */
 #indicatorDialog .dialog-head,#drawDialog .dialog-head,#positionDialog .dialog-head,#mainSettings .stock-dialog-head,#positionQuickEditor .quick-editor-head{position:sticky;top:0;z-index:20;background:var(--panel);padding:8px 0;display:flex;align-items:center;justify-content:space-between;gap:8px}
 #indicatorDialog .dialog-head>button,#drawDialog .dialog-head>button,#positionDialog .dialog-head>button,.stock-dialog-head>button{flex-shrink:0}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  #symbolPickerButton,#mainSettingsButton{min-height:40px}#symbolPickerButton{max-width:67%}
  #symbolPicker{inset:auto 0 0;margin:0;width:100%;height:84dvh;max-height:84dvh;padding:14px 14px max(12px,env(safe-area-inset-bottom));border-radius:15px 15px 0 0}
  .stock-pick-row{min-height:54px}#mainSettings{width:min(420px,calc(100vw - 20px))}
@@ -555,7 +557,7 @@
 #chartMessagePopup #chartMessageClose{min-width:42px;width:42px;padding:0;background:transparent;font-size:21px;line-height:1}
 #chartMessagePopup #chartMessageOK{background:#2962ff;border-color:#2962ff;color:white}
 #chartMessagePopup[data-danger="true"] #chartMessageOK{background:#bb283c;border-color:#bb283c;color:white}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  #chartMessageBody{font-size:16px}
  #chartMessagePopup .message-footer button{min-height:46px;flex:1}
  #chartMessagePopup #chartMessageClose{min-height:44px;width:44px}
@@ -587,7 +589,7 @@
  #indicatorToolRow{grid-column:3;grid-row:1}
  #mainSettingsButton{grid-column:4;grid-row:1}
 }
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){
  .toolbar{--toolbar-control-height:36px;margin:0;gap:4px}
  #symbolPickerButton,#mainSettingsButton{height:40px;min-height:40px;max-height:40px}
  #indicatorToolRow{gap:4px}
@@ -610,7 +612,7 @@
 #lowerPanePager button{flex:0 0 38px;min-height:27px;border:1px solid var(--border);border-radius:5px;background:var(--control);color:var(--text);font-weight:600;cursor:pointer}
 #lowerPanePager button:disabled{opacity:.35;cursor:default}
 #lowerPanePager span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){#lowerPanePager{height:40px}#lowerPanePager button{flex-basis:48px;min-height:34px}#lowerPanePager span{font-size:13px}}
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){#lowerPanePager{height:40px}#lowerPanePager button{flex-basis:48px;min-height:34px}#lowerPanePager span{font-size:13px}}
 #pcPaneLimitRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-direction:row;cursor:default}
 #pcPaneLimitRow .stock-slider{flex:0 1 140px}
 #pcPaneLimitRow .stock-slider-value{min-width:33px}
@@ -623,7 +625,73 @@
 #chartRefreshStatus[data-error="true"]{color:var(--danger)}
 #chartRefreshNow{width:25px;min-height:23px;flex:0 0 auto;border:1px solid var(--border);border-radius:4px;background:var(--control);color:var(--text);font-size:16px;line-height:1;cursor:pointer;padding:0}
 #chartRefreshNow:disabled{opacity:.45}
-@media(max-width:700px),(max-width:900px) and (pointer:coarse){#chartRefreshNow{min-height:28px;width:28px}#chartRefreshSettings select,#refreshSettingsNow{min-height:36px}}
+@media (max-width:700px), (max-width:900px) and (pointer:coarse), (hover:none) and (pointer:coarse){#chartRefreshNow{min-height:28px;width:28px}#chartRefreshSettings select,#refreshSettingsNow{min-height:36px}}
+
+/* Independent, accessible settings and remove hit areas. */
+#activeIndicatorStrip .active-ind-chip{flex:0 0 auto;display:inline-flex;align-items:stretch;height:var(--toolbar-control-height);box-sizing:border-box;border:1px solid var(--border);border-radius:5px;overflow:hidden;background:var(--panel);touch-action:pan-x}
+#activeIndicatorStrip .active-ind-chip button{height:100%;min-height:0;max-height:none;line-height:1.2;display:flex;align-items:center;justify-content:center;border:0;border-radius:0;background:transparent;padding:0 9px;touch-action:pan-x}
+#activeIndicatorStrip .active-ind-chip .ind-x{margin:0;padding:0;width:28px;border-left:1px solid var(--border);color:var(--chip-x);font-size:18px}
+#activeIndicatorStrip .active-ind-chip button:hover{background:var(--control)}
+#activeIndicatorStrip .active-ind-chip .ind-x:hover{color:#fff;background:#b42332}
+#activeIndicatorStrip .active-ind-chip button:focus-visible{outline:2px solid #2962ff;outline-offset:-2px}
+#positionCompactToggle{display:none}
+#pcPaneLimitRow{min-width:0}
+/* Mobile: use a bounded app shell, not a tall document. Only specific controls scroll. */
+html.mobile-chart{position:relative!important;inset:auto!important;width:100%;height:100%;max-height:100%;overflow:hidden!important;overscroll-behavior:none;scrollbar-width:none}
+html.mobile-chart body{position:fixed!important;inset:0 auto auto 0!important;margin:0!important;width:100%;height:100vh;height:var(--app-height,100dvh);max-height:var(--app-height,100dvh);min-height:0;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden!important;overscroll-behavior:none;scrollbar-width:none;gap:4px;padding:max(4px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(5px,env(safe-area-inset-left))}
+html.mobile-chart::-webkit-scrollbar,html.mobile-chart body::-webkit-scrollbar{display:none;width:0;height:0}
+.mobile-chart .toolbar{--toolbar-control-height:40px;flex:0 0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto;align-items:center;gap:4px;margin:0;max-width:100%;min-width:0;touch-action:manipulation}
+.mobile-chart #symbolTopRow{grid-column:1;grid-row:1;max-width:none}
+.mobile-chart #symbolPickerButton{max-width:100%;width:auto;font-size:16px}
+.mobile-chart #mainSettingsButton{grid-column:2;grid-row:1;width:44px;padding:0;font-size:23px}
+.mobile-chart #tfGroup{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:100%;gap:3px}
+.mobile-chart #tfGroup .tf-btn{width:100%;min-width:0;padding:0 1px;font-size:clamp(11px,3.3vw,14px)}
+.mobile-chart #indicatorToolRow{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;min-width:0;width:100%;align-items:center}
+.mobile-chart #indicatorToolRow #indWrapper,.mobile-chart #indicatorToolRow #drawWrapper{min-width:0;width:100%}
+.mobile-chart #indToggleBtn,.mobile-chart #drawToggle,.mobile-chart #themeSelect{width:100%;max-width:none;padding:0 5px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.mobile-chart #themeSelect{font-size:16px}
+.mobile-chart #activeIndicatorStrip{grid-column:1/-1;width:100%;max-width:100%;min-width:0;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none;cursor:auto}
+.mobile-chart #activeIndicatorStrip .active-ind-chip button{font-size:14px}
+.mobile-chart #activeIndicatorStrip .active-ind-chip .ind-x{width:39px;font-size:21px}
+.mobile-chart #chartWrapper{position:relative;flex:1 1 0%;width:100%;min-width:0;min-height:0;height:0!important;max-height:100%;overflow:hidden;overflow:clip;overscroll-behavior:none;touch-action:auto;isolation:isolate}
+.mobile-chart #chartMainWrap{position:relative;flex:1 1 0%!important;min-width:0;min-height:0;height:0!important;max-width:100%;overflow:hidden;overflow:clip;touch-action:auto;contain:layout paint}
+.mobile-chart #chart{position:absolute!important;inset:0 auto auto 0;height:100%!important;min-height:0;max-height:100%;overflow:hidden;overflow:clip;touch-action:auto}
+.mobile-chart #chart>.tv-lightweight-charts,.mobile-chart #chart>.tv-lightweight-charts *,.mobile-chart #chart canvas{touch-action:none;overscroll-behavior:none}
+.mobile-chart #vpTools{min-width:0;max-width:100%;box-sizing:border-box;flex:0 0 auto;gap:4px;padding:3px;touch-action:manipulation}
+.mobile-chart #vpTools button{min-height:36px;padding:5px 8px}
+.mobile-chart #vpInfo{flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mobile-chart #lowerPanePager{flex:0 0 36px;height:36px;min-height:36px;max-height:36px;gap:8px}
+.mobile-chart #lowerPanePager button{min-height:32px}
+.mobile-chart #candleTooltip{box-sizing:border-box;max-width:calc(100% - 12px);max-height:calc(100% - 12px);overflow:hidden;white-space:normal}
+.mobile-chart #positionCompactToggle{display:block;flex:0 0 32px;width:32px;min-height:32px;padding:0;border:1px solid var(--border);border-radius:5px;background:var(--control);color:var(--text);font-size:18px;pointer-events:auto;touch-action:manipulation}
+.mobile-chart #positionPanel{min-width:0;padding:4px;gap:2px}
+.mobile-chart #positionPanel .position-quote{flex-wrap:wrap;gap:3px}
+.mobile-chart #positionPanel .position-quote>span{font-size:10px}
+.mobile-chart #positionEdit{min-height:32px;min-width:32px;margin-left:auto}
+.mobile-chart #positionPanel[data-mobile-expanded="false"] #positionAsOf,.mobile-chart #positionPanel[data-mobile-expanded="false"] #positionEntrySummary,.mobile-chart #positionPanel[data-mobile-expanded="false"] .position-quick-actions,.mobile-chart #positionPanel[data-mobile-expanded="false"] #positionQuickMessage{display:none!important}
+.mobile-chart #positionQuickEditor{touch-action:pan-y;overscroll-behavior:contain}
+.mobile-chart #pcPaneLimitRow{display:none}
+.mobile-chart #drawMenu{position:fixed;left:max(5px,env(safe-area-inset-left));right:max(5px,env(safe-area-inset-right));min-width:0;width:auto;box-sizing:border-box;max-height:max(60px,calc(var(--app-height,100dvh) - 180px));overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+/* Dialogs stay inside the actual visible viewport, including when the keyboard is open. */
+.mobile-chart dialog[open]{box-sizing:border-box;max-width:calc(100vw - 12px);max-height:calc(var(--visible-height,100dvh) - 12px);overflow:hidden;overscroll-behavior:contain;touch-action:auto}
+.mobile-chart #indMenu[open],.mobile-chart #symbolPicker[open],.mobile-chart #drawDialog[open],.mobile-chart #positionDialog[open],.mobile-chart #indicatorDialog[open],.mobile-chart #mainSettings[open]{position:fixed;inset:auto 0 var(--keyboard-bottom,0px) 0;margin:0;width:100%;max-width:100%;max-height:calc(var(--visible-height,100dvh) - 6px);border-radius:14px 14px 0 0;padding:10px 12px max(10px,env(safe-area-inset-bottom));overflow:hidden}
+.mobile-chart #indMenu[open],.mobile-chart #symbolPicker[open]{height:min(84dvh,calc(var(--visible-height,100dvh) - 6px))}
+.mobile-chart #indPickerList,.mobile-chart #symbolPickerList,.mobile-chart #settingBody,.mobile-chart .stock-modal-scroll,.mobile-chart .stock-settings-scroll,.mobile-chart #chartMessageBody{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y}
+.mobile-chart #indicatorDialog input:not([type=checkbox]):not([type=range]):not([type=color]),.mobile-chart #drawDialog input:not([type=checkbox]):not([type=range]):not([type=color]),.mobile-chart dialog select,.mobile-chart #positionQuickEditor input{font-size:16px}
+.mobile-chart .stock-dialog-head button,.mobile-chart #indPickerClose,.mobile-chart #settingClose,.mobile-chart #drawOptionClose,.mobile-chart #positionClose{min-width:42px;min-height:42px}
+@media(orientation:landscape) and (max-height:520px){
+ .mobile-chart .toolbar{--toolbar-control-height:34px;grid-template-columns:minmax(92px,1fr) minmax(0,3fr) auto;gap:3px}
+ .mobile-chart #symbolTopRow{grid-column:1;grid-row:1}
+ .mobile-chart #mainSettingsButton{grid-column:3;grid-row:1;width:38px;height:36px;min-height:36px;max-height:36px}
+ .mobile-chart #symbolPickerButton{height:36px;min-height:36px;max-height:36px;font-size:13px;padding:0 5px}
+ .mobile-chart #tfGroup{grid-column:2;grid-row:1}
+ .mobile-chart #tfGroup .tf-btn{font-size:12px}
+ .mobile-chart #indicatorToolRow{grid-row:2;grid-template-columns:100px 100px 100px minmax(0,1fr)}
+ .mobile-chart #activeIndicatorStrip{grid-column:4;width:100%}
+ .mobile-chart #indToggleBtn,.mobile-chart #drawToggle{font-size:13px}.mobile-chart #themeSelect{font-size:16px}
+ .mobile-chart #drawMenu{max-height:max(60px,calc(var(--app-height,100dvh) - 85px))}
+}
+
 </style>
 </head>
 <body>
@@ -716,9 +784,9 @@
       <option value="dark">테마: 남색</option>
       <option value="black">테마: 검정</option>
     </select>
-    <div id="activeIndicatorStrip" aria-label="활성 지표 해제" hidden></div>
+    <div id="activeIndicatorStrip" aria-label="활성 지표 설정 및 해제" hidden></div>
     </div>
-      <button type="button" class="ind-toggle-btn" id="mainSettingsButton" aria-label="운영 및 백업 설정" title="운영 및 백업 설정" aria-haspopup="dialog">⚙</button>
+      <button type="button" class="ind-toggle-btn" id="mainSettingsButton" aria-label="차트 설정" title="차트 설정" aria-haspopup="dialog">⚙</button>
   </div>
 
   <dialog id="symbolPicker" aria-labelledby="symbolPickerTitle">
@@ -739,7 +807,6 @@
       <div class="refresh-setting-row"><label for="autoRefreshInterval">확인 주기</label><select id="autoRefreshInterval"><option value="30">30초</option><option value="60" selected>1분</option><option value="180">3분</option><option value="300">5분</option></select></div>
       <button type="button" id="refreshSettingsNow">즉시 갱신</button>
     </div>
-    <button type="button" class="stock-setting-action" id="goAdmin"><strong>운영 권한</strong><small>종목 추가 및 데이터 수집</small></button>
     <button type="button" class="stock-setting-action" id="backupExport"><strong>설정 백업 다운로드</strong><small>지표, 도형, 진입가·익절·손절, 테마 저장</small></button>
     <button type="button" class="stock-setting-action" id="backupImport"><strong>설정 파일 불러오기</strong><small>백업 파일로 이전 설정 복원</small></button>
     <input type="file" id="backupFile" accept=".json,application/json" hidden><p id="backupMessage" role="status"></p>
@@ -747,7 +814,7 @@
   </dialog>
   <div class="chart-wrapper" id="chartWrapper">
     <section id="positionPanel" aria-label="종목 현재가 및 평가손익">
-      <div class="position-quote"><span>현재가</span><strong id="positionQuote">—</strong><button type="button" id="positionEdit" disabled title="진입가·수량·익절가·손절가 설정" aria-label="진입가 및 수량 설정">⚙</button></div>
+      <div class="position-quote"><span>현재가</span><strong id="positionQuote">—</strong><button type="button" id="positionEdit" disabled title="진입가·수량·익절가·손절가 설정" aria-label="진입가 및 수량 설정">⚙</button><button type="button" id="positionCompactToggle" aria-expanded="false" aria-label="현재가 및 가격선 메뉴 펼치기" title="가격선 메뉴 펼치기">▾</button></div>
       <div id="positionAsOf">저장된 시세 기준</div>
       <div class="chart-refresh-row"><span id="chartRefreshStatus" role="status" aria-live="polite">갱신 대기</span><button type="button" id="chartRefreshNow" aria-label="차트 즉시 갱신" title="차트 즉시 갱신">↻</button></div>
       <div id="positionEntrySummary">진입가·수량 미설정</div>
@@ -1529,8 +1596,9 @@
         reserve=Math.max(reserve,right+width+3);
       }
       positionRailReserve=reserve;
-      positionPanel.style.right=(axis+reserve+5)+'px';
-      positionPanel.style.maxWidth=Math.max(68,Math.min(200,w-reserve-10))+'px';
+      const panelReserve=mobileLayout.matches?Math.min(reserve,Math.max(0,w-170)):reserve;
+      positionPanel.style.right=(axis+panelReserve+5)+'px';
+      positionPanel.style.maxWidth=Math.max(68,Math.min(200,w-panelReserve-10))+'px';
       const more=posEl('positionRailOverflow');more.hidden=!packed.overflow;
       more.textContent='가격선 '+packed.overflow+'개 더 보기';
       if(positionQuickState)layoutPositionQuickEditor();
@@ -1631,7 +1699,9 @@
       const w=chart.timeScale().width(),h=chart.panes()[0]?.getHeight()||0;
       if(w<10||h<10)return;
       positionQuickEditor.style.maxWidth=Math.max(60,w-8)+'px';
-      const availableHeight=chartContainer.clientHeight;
+      const vv=window.visualViewport,rect=chartContainer.getBoundingClientRect();
+      const visibleBottom=mobileLayout.matches&&vv&&Math.abs(vv.scale-1)<.02?vv.offsetTop+vv.height:rect.bottom;
+      const availableHeight=Math.max(0,Math.min(chartContainer.clientHeight,visibleBottom-rect.top));
       positionQuickEditor.style.maxHeight=Math.max(40,availableHeight-8)+'px';
       const width=positionQuickEditor.offsetWidth,height=positionQuickEditor.offsetHeight;
       const price=Number(posEl('quickEditorPrice').value)||positionQuickState.price;
@@ -1660,7 +1730,7 @@
       posEl('quickEditorQty').max=quickCapacity(kind,id);
       posEl('quickEditorDelete').hidden=isNew;
       quickError('');positionQuickEditor.hidden=false;updatePositionQuickPreview();layoutPositionQuickEditor();
-      posEl('quickEditorQty').focus({preventScroll:true});posEl('quickEditorQty').select();
+      if(!mobileLayout.matches){posEl('quickEditorQty').focus({preventScroll:true});posEl('quickEditorQty').select();}
     }
     function updatePositionQuickPreview(){
       const q=positionQuickState;if(!q)return;
@@ -2077,7 +2147,7 @@
         applyIndicators();
         vpSchedule();
         setRefreshStatus('불러오기 실패',true);
-        void chartAlert(isUS(symbol)?err.message+'\n운영 권한에서 해당 미국 종목을 먼저 수집하세요.':err.message,{title:'데이터 불러오기 실패'});
+        void chartAlert(isUS(symbol)?err.message+'\nPC 자동 수집기에서 해당 미국 종목의 데이터를 수집한 후 다시 불러오세요.':err.message,{title:'데이터 불러오기 실패'});
       }finally{if(id===requestId){loadingChart=false;scheduleRefresh();}}
     }
 
@@ -2262,7 +2332,7 @@
     function vpSchedule(){ if(!vpFrame) vpFrame=requestAnimationFrame(()=>{vpFrame=0; vpDraw();}); }
     let vpPriceLines=[];let vpLabels=[];
     const gutter=document.createElement('div');Object.assign(gutter.style,{position:'absolute',right:'0',top:'0',bottom:'0',pointerEvents:'none',background:'var(--bg)',overflow:'hidden'});const chartWrap=document.createElement('div');chartWrap.id='chartMainWrap';Object.assign(chartWrap.style,{position:'relative',flex:'1',minHeight:'0',width:'100%'});chartContainer.parentNode.insertBefore(chartWrap,chartContainer);chartWrap.append(chartContainer,gutter);chartWrap.style.height='100%';
-    const mobileLayout=matchMedia("(max-width: 900px) and (pointer: coarse), (max-width: 700px)");
+    const mobileLayout=matchMedia("(max-width: 700px), (max-width: 900px) and (pointer: coarse), (hover: none) and (pointer: coarse)");
     function layoutGutter(){const on=activeIndicators.has('vp')&&vpGet('vpNames').checked;const n=on?Math.min(Math.max(80,Number(vpGet('vpGutter').value)||130),Math.floor(chartWrap.clientWidth*(mobileLayout.matches?.30:.42))):0;gutter.style.width=n+'px';chartContainer.style.width=`calc(100% - ${n}px)`;gutter.hidden=!on;chart.applyOptions({width:chartContainer.clientWidth,height:chartContainer.clientHeight});if(mobileLayout.matches) schedulePaneLayout();}
     function drawGutter(height){gutter.replaceChildren();const f=Math.max(10,Math.min(20,Number(vpGet('vpFont').value)||12)),gap=f+5;const arr=vpLabels.sort((a,b)=>a.y-b.y);let prev=-gap;for(const a of arr){a.pos=Math.max(a.y,prev+gap);prev=a.pos;}if(arr.length&&prev>height-gap/2){const shift=prev-height+gap/2;arr.forEach(a=>a.pos=Math.max(gap/2,a.pos-shift));}for(const a of arr){const el=document.createElement('div');el.textContent=a.name;Object.assign(el.style,{position:'absolute',top:a.pos+'px',transform:'translateY(-50%)',left:'4px',fontSize:f+'px',color:a.color,whiteSpace:'nowrap'});gutter.append(el);}}
 
@@ -2730,6 +2800,7 @@
     indicatorStrip.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0)return;
       indicatorDragClick=false;
+      if(e.pointerType==='touch')return;
       indicatorDrag={id:e.pointerId,x:e.clientX,y:e.clientY,left:indicatorStrip.scrollLeft,moved:false};
     });
     window.addEventListener('pointermove',e=>{
@@ -2762,11 +2833,13 @@
       if(indicatorStrip.dataset.keys===signature)return;
       const previousScroll=indicatorStrip.scrollLeft;indicatorStrip.dataset.keys=signature;indicatorStrip.replaceChildren();
       for(const k of keys){
-        const b=document.createElement('button');b.type='button';b.textContent=shortLabel(k);
-        const x=document.createElement('span');x.className='ind-x';x.textContent='×';x.setAttribute('aria-hidden','true');b.append(x);
-        b.setAttribute('aria-label',shortLabel(k)+' 지표 해제');b.title=shortLabel(k)+' 지표 해제';
-        b.onclick=e=>{e.stopPropagation();if(k.startsWith('bb:')){const c=bbPresets.find(p=>p.id===k.slice(3));if(c){c.enabled=false;commitBBPicker();layoutIndicatorDismiss();}return;}const cb=[...indCheckboxes].find(c=>c.value===k);if(cb&&cb.checked){cb.checked=false;cb.dispatchEvent(new Event('change',{bubbles:true}));layoutIndicatorDismiss();}};
-        indicatorStrip.append(b);
+        const chip=document.createElement('div');chip.className='active-ind-chip';
+        const b=document.createElement('button');b.type='button';b.className='ind-config';b.textContent=shortLabel(k);
+        b.setAttribute('aria-label',shortLabel(k)+' 설정');b.title=shortLabel(k)+' 설정';
+        b.onclick=e=>{e.stopPropagation();restoreColor();selected=k.startsWith('bb:')?'bb':k;if(selected==='bb'){const preset=bbPresets.find(p=>p.id===k.slice(3));if(!preset)return;bbEditId=preset.id;}renderSettings();body.scrollTop=0;if(!dialog.open)dialog.showModal();};
+        const x=document.createElement('button');x.type='button';x.className='ind-x';x.textContent='×';x.setAttribute('aria-label',shortLabel(k)+' 지표 해제');x.title=shortLabel(k)+' 지표 해제';
+        x.onclick=e=>{e.stopPropagation();if(k.startsWith('bb:')){const c=bbPresets.find(p=>p.id===k.slice(3));if(c){c.enabled=false;commitBBPicker();layoutIndicatorDismiss();}return;}const cb=[...indCheckboxes].find(c=>c.value===k);if(cb&&cb.checked){cb.checked=false;cb.dispatchEvent(new Event('change',{bubbles:true}));layoutIndicatorDismiss();}};
+        chip.append(b,x);indicatorStrip.append(chip);
       }
       indicatorStrip.scrollLeft=previousScroll;
     }
@@ -2775,7 +2848,7 @@
     const pcPaneLimitKey='stock_pc_pane_limit_v1';
     function normalizePcPaneLimit(v){const n=Number(v);return Number.isInteger(n)&&n>=1&&n<=4?n:3;}
     let pcPaneLimit=3;try{pcPaneLimit=normalizePcPaneLimit(localStorage.getItem(pcPaneLimitKey));}catch{}
-    const lowerPageLimit=()=>mobileLayout.matches?2:pcPaneLimit;
+    const lowerPageLimit=()=>mobileLayout.matches?(window.innerHeight<500?1:2):pcPaneLimit;
     const pcLimitSlider=document.getElementById('pcPaneLimit'),pcLimitOutput=document.getElementById('pcPaneLimitValue');
     pcLimitSlider.value=pcPaneLimit;pcLimitOutput.textContent=pcPaneLimit+'개';
     pcLimitSlider.addEventListener('input',()=>{pcLimitOutput.textContent=pcLimitSlider.value+'개';});
@@ -2825,7 +2898,15 @@
     }
     lowerPrev.onclick=()=>changeLowerPage(-1);lowerNext.onclick=()=>changeLowerPage(1);
 
-    function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const budget=Math.max(0,chartContainer.clientHeight-28);const desired=keys.map(k=>Math.max(55,Number(cfg(k).height)||110));const sum=desired.reduce((a,b)=>a+b,0);const available=Math.max(0,budget-Math.min(150,budget*.45));const ratio=sum?Math.min(1,available/sum):1;for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(Math.max(30,Math.floor(desired[i]*ratio)));}vpSchedule();scheduleIndicatorDismiss();});}
+    function mobilePaneHeights(height,desired){
+      if(!desired.length)return [];
+      const budget=Math.max(0,height-28-desired.length*2),available=Math.max(0,Math.min(budget*.42,budget-70));
+      const minimum=30;
+      if(available<minimum*desired.length)return desired.map(()=>minimum);
+      const extra=available-minimum*desired.length,weights=desired.map(n=>Math.max(0,n-minimum)),sum=weights.reduce((a,b)=>a+b,0),ratio=sum?Math.min(1,extra/sum):0;
+      return weights.map(n=>minimum+Math.floor(n*ratio));
+    }
+    function schedulePaneLayout(){if(paneFrame)return;paneFrame=requestAnimationFrame(()=>{paneFrame=0;if(!mobileLayout.matches)return;const panes=chart.panes();const keys=['vol','rsi','macd','mao'].filter(k=>k==='vol'?volumeSeries:osc[k]);const heights=mobilePaneHeights(chartContainer.clientHeight,keys.map(k=>Math.max(55,Number(cfg(k).height)||110)));for(let i=0;i<keys.length;i++){const pane=panes.find(p=>p.getSeries().includes(keys[i]==='vol'?volumeSeries:osc[keys[i]].main));if(pane?.setHeight)pane.setHeight(heights[i]);}vpSchedule();scheduleIndicatorDismiss();});}
 
     function smooth(data,n,ema){n=Math.max(1,Math.floor(n));let sum=0,last;const out=[];for(let i=0;i<data.length;i++){sum+=data[i].value;if(i>=n)sum-=data[i-n].value;if(i<n-1)continue;last=ema&&last!==undefined?last+(data[i].value-last)*2/(n+1):sum/n;out.push({time:data[i].time,value:last});}return out;}
     function updateOscillators(visibleLower){divergenceSignals.clear();divergenceSources.clear();for(const k of ['rsi','macd','mao']){if(!visibleLower.includes(k)&&osc[k]){const o=osc[k];for(const ser of [o.main,o.sig,o.hist])chart.removeSeries(ser);delete osc[k];}}for(const k of ['rsi','macd','mao']){if(!activeIndicators.has(k))continue;const c=cfg(k);let o=osc[k];const shown=visibleLower.includes(k);if(!shown&&!divergenceEnabled(c))continue;if(shown&&!o){const p=chart.panes().length;const opts={priceLineVisible:false,lastValueVisible:false};o=osc[k]={main:chart.addSeries(LightweightCharts.LineSeries,opts,p),sig:chart.addSeries(LightweightCharts.LineSeries,opts,p),hist:chart.addSeries(LightweightCharts.HistogramSeries,opts,p),lines:[]};}let d;if(k==='rsi')d=calcRSI(currentData,c.period);else{const src=currentData.map(x=>({time:x.time,value:x.close})),a=smooth(src,c.short,c.method===1),b=smooth(src,c.long,c.method===1),m=indexSeriesMap(a);d=b.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:m.get(x.time)-x.value}));}const sig=smooth(d,c.signal,c.signalMethod===1),m=indexSeriesMap(sig),hist=k==='mao'?d.map(x=>({time:x.time,value:x.value,color:x.value>=0?c.histUp:c.histDown})):d.filter(x=>m.has(x.time)).map(x=>({time:x.time,value:x.value-m.get(x.time),color:x.value>=m.get(x.time)?c.histUp:c.histDown}));const source=chooseDivergenceSource(c,d,sig,hist);divergenceSources.set(k,source.key);if(divergenceEnabled(c))divergenceSignals.set(k,detectDivergences(currentData,source.data,c));if(!shown)continue;o.main.applyOptions({color:c.mainColor,lineWidth:c.width,lineStyle:c.style,visible:!!c.mainOn});o.sig.applyOptions({color:c.signalColor,lineWidth:c.signalWidth,lineStyle:c.signalStyle,visible:!!c.signalOn});o.hist.applyOptions({visible:!!c.histOn});o.main.setData(d);o.sig.setData(sig);o.hist.setData(hist);for(const l of o.lines)(o.lineOwner||o.main).removePriceLine(l);o.lines=[];o.lineOwner=c.mainOn?o.main:c.histOn?o.hist:c.signalOn?o.sig:o.main;const levels=k==='rsi'?[[c.high,c.highOn],[50,c.midOn],[c.low,c.lowOn]]:[[0,c.zeroOn]];for(const [price,on] of levels)if(on)o.lines.push(o.lineOwner.createPriceLine({price,color:'#787b86',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''}));const pane=chart.panes().find(p=>p.getSeries().includes(o.main));if(!mobileLayout.matches&&pane&&pane.setHeight)pane.setHeight(Math.min(c.height,Math.max(55,chartContainer.clientHeight*.22)));}if(mobileLayout.matches)schedulePaneLayout();scheduleDivergenceDraw();}
@@ -2999,13 +3080,47 @@
     defaults.macd.signalMethod=1;
     for(const id of ['vpNames','vpGutter','vpFont'])vpGet(id).addEventListener('input',()=>{layoutGutter();vpSchedule();});indCheckboxes.forEach(cb=>cb.addEventListener('change',layoutGutter));window.addEventListener('resize',layoutGutter);layoutGutter();
     const touchOptions=()=>chart.applyOptions({handleScroll:{horzTouchDrag:true,vertTouchDrag:true},handleScale:chartScaleControls,layout:{panes:{enableResize:!mobileLayout.matches}}});
-    touchOptions();mobileLayout.addEventListener('change',()=>{touchOptions();layoutGutter();const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);if(mobileLayout.matches)window.scrollTo(0,0);});
-    // Suppress browser scrolling/pull-to-refresh only over the plot, without stopping chart event handlers.
-    chartContainer.addEventListener('touchmove',e=>{if(mobileLayout.matches&&e.cancelable)e.preventDefault();},{passive:false});
-    chartContainer.addEventListener('wheel',e=>{if(mobileLayout.matches&&e.cancelable)e.preventDefault();},{passive:false});
-    document.addEventListener('touchmove',e=>{if(mobileLayout.matches&&!e.target.closest?.('dialog,#drawMenu,#activeIndicatorStrip,#vpTools')&&e.cancelable)e.preventDefault();},{passive:false});
-    window.addEventListener('scroll',()=>{if(mobileLayout.matches&&!document.querySelector('dialog[open]')&&(window.scrollX||window.scrollY))window.scrollTo(0,0);},{passive:true});
-    const mobileObserver=new ResizeObserver(()=>{if(mobileLayout.matches&&chartContainer.clientHeight>0)layoutGutter();});mobileObserver.observe(chartWrap);
+    const compactToggle=document.getElementById('positionCompactToggle');
+    positionPanel.dataset.mobileExpanded='false';
+    compactToggle.onclick=e=>{e.stopPropagation();const on=positionPanel.dataset.mobileExpanded!=='true';positionPanel.dataset.mobileExpanded=String(on);compactToggle.setAttribute('aria-expanded',String(on));compactToggle.textContent=on?'▴':'▾';compactToggle.title=on?'가격선 메뉴 접기':'가격선 메뉴 펼치기';compactToggle.setAttribute('aria-label',on?'현재가 및 가격선 메뉴 접기':'현재가 및 가격선 메뉴 펼치기');schedulePositionRail();};
+    // The body is a fixed viewport shell. Use visualViewport changes for browser chrome,
+    // keeping the plot stable while the keyboard is open and never rewriting history.
+    let viewportFrame=0,lastAppHeight=0,lastViewportWidth=0;
+    function syncMobileViewport(){
+      viewportFrame=0;root.classList.toggle('mobile-chart',mobileLayout.matches);
+      if(!mobileLayout.matches){root.style.removeProperty('--app-height');root.style.removeProperty('--visible-height');root.style.removeProperty('--keyboard-bottom');lastAppHeight=lastViewportWidth=0;return;}
+      const vv=window.visualViewport,normal=!vv||Math.abs(vv.scale-1)<.02;
+      const h=Math.max(1,Math.floor(normal&&vv?vv.height:window.innerHeight));
+      const width=document.documentElement.clientWidth||window.innerWidth;
+      const editing=document.activeElement?.matches?.('input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=button]):not([type=file]),textarea,[contenteditable=true]');
+      if(!lastAppHeight||lastViewportWidth!==width||!editing||h>=lastAppHeight)lastAppHeight=h;
+      lastViewportWidth=width;
+      root.style.setProperty('--app-height',lastAppHeight+'px');
+      root.style.setProperty('--visible-height',h+'px');
+      root.style.setProperty('--keyboard-bottom',Math.max(0,lastAppHeight-h-(normal?vv?.offsetTop||0:0))+'px');
+      const drawMenu=document.getElementById('drawMenu');
+      if(drawMenu.classList.contains('open'))drawMenu.style.top=Math.round(document.querySelector('.toolbar').getBoundingClientRect().bottom+4)+'px';
+      if(positionQuickState)layoutPositionQuickEditor();
+    }
+    function scheduleMobileViewport(){if(!viewportFrame)viewportFrame=requestAnimationFrame(syncMobileViewport);}
+    touchOptions();syncMobileViewport();
+    mobileLayout.addEventListener('change',()=>{syncMobileViewport();touchOptions();layoutGutter();const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);if(mobileLayout.matches)window.scrollTo(0,0);});
+    window.addEventListener('resize',scheduleMobileViewport,{passive:true});
+    matchMedia('(max-height: 499px)').addEventListener('change',()=>{if(mobileLayout.matches){const range=chart.timeScale().getVisibleLogicalRange();applyIndicators();if(range)chart.timeScale().setVisibleLogicalRange(range);}});
+    window.visualViewport?.addEventListener('resize',scheduleMobileViewport,{passive:true});
+    window.visualViewport?.addEventListener('scroll',scheduleMobileViewport,{passive:true});
+    document.addEventListener('focusin',scheduleMobileViewport);
+    document.addEventListener('focusout',scheduleMobileViewport);
+    window.addEventListener('pageshow',scheduleMobileViewport);
+    // Allow genuine inner scroll regions and sliders only. A chart gesture must
+    // never bubble into document scrolling; events still reach the chart itself.
+    function mobileNativeGesture(target){
+      return !!target?.closest?.('#activeIndicatorStrip,#drawMenu,#indPickerList,#symbolPickerList,#settingBody,.stock-modal-scroll,.stock-settings-scroll,#chartMessageBody,#positionQuickEditor,input[type=range],select');
+    }
+    document.addEventListener('touchmove',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
+    chartContainer.addEventListener('wheel',e=>{if(mobileLayout.matches&&!mobileNativeGesture(e.target)&&e.cancelable)e.preventDefault();},{passive:false});
+    let lastChartSize='';
+    const mobileObserver=new ResizeObserver(()=>{if(!mobileLayout.matches)return;const size=chartWrap.clientWidth+'x'+chartWrap.clientHeight;if(size===lastChartSize)return;lastChartSize=size;if(chartWrap.clientWidth>0&&chartWrap.clientHeight>0){layoutGutter();schedulePaneLayout();}});mobileObserver.observe(chartWrap);
     // Manual chart annotations. Anchors are candle time + bar offset + price,
     // never screen pixels, so zooming, panning and viewport changes preserve position.
     const drawingTools=(()=>{
@@ -4068,7 +4183,6 @@
     const mainSettings=document.getElementById('mainSettings'),backupMessage=document.getElementById('backupMessage'),backupFile=document.getElementById('backupFile');
     document.getElementById('mainSettingsButton').onclick=()=>{if(!mainSettings.open){closeIndicatorPicker();backupMessage.textContent='';mainSettings.showModal();}};
     document.getElementById('mainSettingsClose').onclick=()=>mainSettings.close();
-    document.getElementById('goAdmin').onclick=()=>{mainSettings.close();location.href='admin.html';};
     document.getElementById('backupExport').onclick=()=>{
       try{
         const settings=readChartSettings(),json=JSON.stringify({schema:'stock-chart-settings',version:1,exportedAt:new Date().toISOString(),settings},null,2);
